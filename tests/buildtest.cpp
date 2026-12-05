@@ -504,10 +504,10 @@ int test_sdfast_example(const test_program& t,
       if (compile_generated_c(cc, build_dir.string(), {dyn, sar, sdlib}) !=
           EXIT_SUCCESS)
         return EXIT_FAILURE;
-      std::string dyn_obj = std::filesystem::path(dyn).stem().string() + ".obj";
-      std::string sar_obj = std::filesystem::path(sar).stem().string() + ".obj";
-      args = {"/nologo", "/Fe:sphere.exe", "sphere.obj", dyn_obj, sar_obj,
-              "sdlib.obj"};
+      args = {"/nologo", "/Fe:sphere.exe", "sphere.obj",
+              generated_object(cc, dyn),
+              generated_object(cc, sar),
+              generated_object(cc, sdlib)};
       if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
         return EXIT_FAILURE;
     } else {
@@ -522,9 +522,9 @@ int test_sdfast_example(const test_program& t,
       /* Object names follow the generated source names, so Windows
        * sphere_d.c links as sphere_d.o rather than sphere_dyn.o. */
       args = {"-o", base, "sphere.o",
-              std::filesystem::path(dyn).stem().string() + ".o",
-              std::filesystem::path(sar).stem().string() + ".o",
-              std::filesystem::path(sdlib).stem().string() + ".o", "-lm"};
+              generated_object(cc, dyn),
+              generated_object(cc, sar),
+              generated_object(cc, sdlib), "-lm"};
       if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
         return EXIT_FAILURE;
     }
@@ -535,23 +535,24 @@ int test_sdfast_example(const test_program& t,
     if (compile_generated_c(cc, build_dir.string(), {dyn, sar, sdlib}) !=
         EXIT_SUCCESS)
       return EXIT_FAILURE;
-    std::string dyn_obj = std::filesystem::path(dyn).stem().string();
-    std::string sar_obj = std::filesystem::path(sar).stem().string();
-    std::string lib_obj = std::filesystem::path(sdlib).stem().string();
     if (compiler_is_msvc(cc)) {
       args = {"/nologo", "/std:c17", "/W4", "/WX", "/TC", "/c",
               "/I", include_dir, "/Fodriver.obj", driver_path.string()};
       if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
         return EXIT_FAILURE;
       args = {"/nologo", "/Fe:" + base + ".exe", "driver.obj",
-              dyn_obj + ".obj", sar_obj + ".obj", lib_obj + ".obj"};
+              generated_object(cc, dyn),
+              generated_object(cc, sar),
+              generated_object(cc, sdlib)};
     } else {
       args = {"-std=c17", "-Wall", "-Wextra", "-Wpedantic", "-Werror",
               "-I", include_dir, "-c", driver_path.string(), "-o", "driver.o"};
       if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
         return EXIT_FAILURE;
-      args = {"-o", base, "driver.o", dyn_obj + ".o", sar_obj + ".o",
-              lib_obj + ".o", "-lm"};
+      args = {"-o", base, "driver.o",
+              generated_object(cc, dyn),
+              generated_object(cc, sar),
+              generated_object(cc, sdlib), "-lm"};
     }
     if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
       return EXIT_FAILURE;
@@ -625,10 +626,11 @@ int compile_generated_c(const std::string& compiler,
                         const std::vector<std::string>& sources) {
   for (const std::string& src : sources) {
     std::vector<std::string> args;
+    const std::string obj = generated_object(compiler, src);
     if (compiler_is_msvc(compiler)) {
-      args = {"/nologo", "/std:c17", "/W4", "/WX", "/TC", "/c", src};
+      args = {"/nologo", "/std:c17", "/W4", "/WX", "/TC", "/c",
+              "/Fo" + obj, src};
     } else {
-      std::string obj = std::filesystem::path(src).stem().string() + ".o";
       args = {"-std=c17", "-Wall", "-Wextra", "-Wpedantic", "-Werror",
               "-c", src, "-o", obj};
     }

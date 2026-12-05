@@ -208,18 +208,18 @@ bool compile_and_run_fbar(const std::string& lang, const std::filesystem::path& 
       if (run_program(compiler, args, work.string()) != 0)
         return false;
       args = {"/nologo", "/Fe:fbar.exe", "driver.obj",
-              std::filesystem::path(names.dyn).stem().string() + ".obj",
-              std::filesystem::path(names.sar).stem().string() + ".obj",
-              std::filesystem::path(names.lib).stem().string() + ".obj"};
+              generated_object(compiler, names.dyn),
+              generated_object(compiler, names.sar),
+              generated_object(compiler, names.lib)};
     } else {
       args = {"-std=c17", "-Wall", "-Wextra", "-Wpedantic", "-Werror",
               "-I", include_dir, "-c", driver.string(), "-o", "driver.o"};
       if (run_program(compiler, args, work.string()) != 0)
         return false;
       args = {"-o", "fbar", "driver.o",
-              std::filesystem::path(names.dyn).stem().string() + ".o",
-              std::filesystem::path(names.sar).stem().string() + ".o",
-              std::filesystem::path(names.lib).stem().string() + ".o", "-lm"};
+              generated_object(compiler, names.dyn),
+              generated_object(compiler, names.sar),
+              generated_object(compiler, names.lib), "-lm"};
     }
   } else {
     compiler = SDFAST_FORTRAN_COMPILER;

@@ -2303,9 +2303,9 @@ int
 sdindx(int joint,
     int axis)
 {
-    int offs,gotit;
+    int offs = 0;
+    int gotit;
 
-    offs = 0;
     if (sdchkjaxis(36,joint,axis) != 0) {
         return 0;
     }
