@@ -145,15 +145,19 @@
 #define INNER    2    /* the body (frame) number of the inner sphere */
 #define OUTER    GROUND    /* body number of outer sphere, here same as ground */
 
-/* State length. SD_NQ and SD_NU come from sphere_defs.h. */
-#define NEQ (SD_NQ + SD_NU)
+/* Short names for the sizes in sphere_defs.h.
+ * NC is prescribed motion plus user constraints (SD_NUSERC).
+ */
+#define NQ SD_NQ
+#define NU SD_NU
+#define NC SD_NC
+#define NEQ (NQ + NU)
 
-/* SD_NC counts prescribed motion and user constraints. */
 #define MULT_NORMAL   0    /* meaning of multipliers */
 #define MULT_SLIPX    1
 #define MULT_SLIPZ    2
 
-/* User constraints are SD_NUSERC (slipx, then slipz). */
+/* User constraints: slipx, then slipz. */
 #define CSLIPX    0
 #define CSLIPZ    1
 
@@ -211,9 +215,9 @@ static const char* const condnames[] = {
 #define TIME    0
 #define COEF    1    /* coefficient of restitution */
 #define QS    2
-#define US    (QS+SD_NQ)
-#define NEWUS    (US+SD_NU)
-#define PARAMLEN (2+SD_NQ+SD_NU+SD_NU)
+#define US    (QS+NQ)
+#define NEWUS    (US+NU)
+#define PARAMLEN (2+NQ+NU+NU)
 
 /* root finder stuff */
 #define NV    3        /* number of variables */
@@ -299,15 +303,15 @@ int main(void)
     y[sdindx(RADIUS,0)] = rad;                /* positions */
     y[sdindx(LATLONG,LATITUDE)] = lat*dtr;
     y[sdindx(LATLONG,LONGITUDE)] = lng*dtr;
-    y[SD_NQ+sdindx(RADIUS,0)] = radv;            /* velocities */
-    y[SD_NQ+sdindx(LATLONG,LATITUDE)] = latv;
-    y[SD_NQ+sdindx(LATLONG,LONGITUDE)] = lngv;
+    y[NQ+sdindx(RADIUS,0)] = radv;            /* velocities */
+    y[NQ+sdindx(LATLONG,LATITUDE)] = latv;
+    y[NQ+sdindx(LATLONG,LONGITUDE)] = lngv;
 
     /* Initialize ball coordinates using 1-2-3 Euler angles, then convert to
        Euler parameters. */
     for (int i = 0; i < 3; i++) {
         y[sdindx(INNER,i)] = 0.;
-        y[SD_NQ+sdindx(INNER,i)] = angvel[i];
+        y[NQ+sdindx(INNER,i)] = angvel[i];
     }
     sdang2st(y,y);
 
@@ -344,7 +348,7 @@ int main(void)
             printf(
               "%c%.4s%9.5f%6.2f%8.2f%6.2f%6.2f%6.2f%8.2f%8.2f%8.2f%9.3f\n",
             condchg ? '*' : ' ', condnames[syscond], t,
-            y[sdindx(RADIUS,0)], y[SD_NQ+sdindx(RADIUS,0)],
+            y[sdindx(RADIUS,0)], y[NQ+sdindx(RADIUS,0)],
             comg[0], comg[1], comg[2],
             angvel[0], angvel[1], angvel[2], ke+pe);
 
@@ -398,26 +402,26 @@ static void deriv(double t, double y[], double dy[], double param[], int* status
     static double lastnormal = 0.;
     double prevnorm, frc[3], dir[3], radial, radialv;
     double cpt[3], cptvr[3], vmag;    /* contact point */
-    double mults[SD_NC], fmag, perr[SD_NC], verr[SD_NC];
-    int multmap[SD_NC], rank = 0, routine = 0, err = 0;
+    double mults[NC], fmag, perr[NC], verr[NC];
+    int multmap[NC], rank = 0, routine = 0, err = 0;
 
     /* Set time and state.  If the integrator's guess produced an
      * illegal state, reject it immediately.
      */
-    sdstate(t,y,&y[SD_NQ]);
+    sdstate(t,y,&y[NQ]);
     sderror(&routine,&err);
     if (err)
         goto allDone;
 
     /* Apply prescribed motions, if any. */
-    sdumotion(t,y,&y[SD_NQ]);
+    sdumotion(t,y,&y[NQ]);
 
     /* Check for constraint violation and reject this state if they
      * exceed the allowable tolerance.
      */
     sdperr(perr);
     sdverr(verr);
-    for (int i = 0; i < SD_NC; i++) {
+    for (int i = 0; i < NC; i++) {
         if (fabs(verr[i]) > CTOL) {
             for (int j = 0; j < NEQ; j++)
                 dy[j] = 0.;
@@ -442,8 +446,8 @@ static void deriv(double t, double y[], double dy[], double param[], int* status
 
     case COND_UNKNOWN:
     case COND_FREE:
-        sduforce(t,y,&y[SD_NQ]);
-        sdderiv(dy,&dy[SD_NQ]);
+        sduforce(t,y,&y[NQ]);
+        sdderiv(dy,&dy[NQ]);
 
         /* radial  is length of the radius from the outer sphere center to
          *         the furthest-out point of the inner sphere.
@@ -451,7 +455,7 @@ static void deriv(double t, double y[], double dy[], double param[], int* status
          *         moving towards the center).
          */
         radial = fabs(y[sdindx(RADIUS,0)]) + R_INNER;
-        radialv = SIGN(y[sdindx(RADIUS,0)]) * y[SD_NQ+sdindx(RADIUS,0)];
+        radialv = SIGN(y[sdindx(RADIUS,0)]) * y[NQ+sdindx(RADIUS,0)];
 
         /* stay COND_FREE until we touch the wall while approaching */
         if (radial < R_OUTER || radialv < EPS_MINMEANINGFULVEL) {
@@ -468,8 +472,8 @@ static void deriv(double t, double y[], double dy[], double param[], int* status
         goto allDone;
 
     case COND_ROLLING:
-        sduforce(t,y,&y[SD_NQ]);
-        sdderiv(dy,&dy[SD_NQ]);
+        sduforce(t,y,&y[NQ]);
+        sdderiv(dy,&dy[NQ]);
         sdmult(mults,&rank,multmap);
         if (mults[MULT_NORMAL] != 0. &&
                SIGN(mults[MULT_NORMAL]) == SIGN(y[sdindx(RADIUS,0)]))
@@ -509,15 +513,15 @@ static void deriv(double t, double y[], double dy[], double param[], int* status
          * since the normal and tangential forces are independent.
          */
         do {
-            sdstate(t,y,&y[SD_NQ]);
-            sdumotion(t,y,&y[SD_NQ]);
-            sduforce(t,y,&y[SD_NQ]);
+            sdstate(t,y,&y[NQ]);
+            sdumotion(t,y,&y[NQ]);
+            sduforce(t,y,&y[NQ]);
             for (int i = 0; i < 3; i++)
                 frc[i] = -dir[i]*fabs(lastnormal)*mu_dynamic;
             sdtrans(RADIUS,frc,INNER,frc);
             sdpointf(INNER,cpt,frc);
 
-            sdderiv(dy,&dy[SD_NQ]);
+            sdderiv(dy,&dy[NQ]);
             sdmult(mults,&rank,multmap);
             prevnorm = lastnormal;
             lastnormal = mults[MULT_NORMAL];
@@ -631,15 +635,15 @@ tryagain:
 
     /* Compute final u's. */
     resid(imp,param,fret);
-    for (int i = 0; i < SD_NU; i++)
-        y[SD_NQ+i] = param[NEWUS+i];
+    for (int i = 0; i < NU; i++)
+        y[NQ+i] = param[NEWUS+i];
 
     if (syscond != COND_FREE) {
         syscond = newstate;
         return;
     }
 
-    sdstate(t,y,&y[SD_NQ]);
+    sdstate(t,y,&y[NQ]);
     {
         double cpt[3], cptvr[3];
         contact(y, cpt, cptvr);
@@ -667,7 +671,7 @@ tryagain:
  */
 static void resid(double impr[], double param[], double fret[])
 {
-    double qdot[SD_NQ], udot1[SD_NU], udot2[SD_NU], imp[3];
+    double qdot[NQ], udot1[NU], udot2[NU], imp[3];
     double cpt[3], cptvr[3], nvel;
 
     sdstate(param[TIME],&param[QS],&param[US]);
@@ -683,7 +687,7 @@ static void resid(double impr[], double param[], double fret[])
 
     nvel = cptvr[1];
 
-    for (int i = 0; i < SD_NU; i++)
+    for (int i = 0; i < NU; i++)
         param[NEWUS+i] = param[US+i] + (udot2[i] - udot1[i]);
 
     sdstate(param[TIME],&param[QS],&param[NEWUS]);
@@ -794,8 +798,8 @@ void sdumotion(double t, double q[], double u[])
  */
 static void getslipdir(double dir[])
 {
-    double mults[SD_NC], fmag;
-    int rank, multmap[SD_NC];
+    double mults[NC], fmag;
+    int rank, multmap[NC];
 
     sdmult(mults,&rank,multmap);
     fmag = sqrt(SQR(mults[MULT_SLIPX])+ SQR(mults[MULT_SLIPZ]));
