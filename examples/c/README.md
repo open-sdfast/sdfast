@@ -87,7 +87,8 @@ From this directory:
 ```sh
 sdfast -lc -ge sphere.sd
 cc -std=c17 -Wall -Wextra -Wpedantic -Werror -c sphere.c
-cc -std=gnu89 -c sphere_dyn.c sphere_sar.c sdlib.c
+cc -std=c17 -Wall -Wextra -Wpedantic -Werror -c sphere_dyn.c \
+    sphere_sar.c sdlib.c
 cc -o sphere sphere.o sphere_dyn.o sphere_sar.o sdlib.o -lm
 ./sphere
 ```
@@ -95,7 +96,7 @@ cc -o sphere sphere.o sphere_dyn.o sphere_sar.o sdlib.o -lm
 `-lc` writes ANSI C. `-ge` generates the dynamics file, the analysis file,
 the library, and `sphere_defs.h`. That header has to sit next to `sphere.c`,
 or the compiler needs `-I` pointing at the directory that contains it.
-`sphere.c` is C17. The generated `.c` files are compiled as C89.
+`sphere.c` and the generated `.c` files are compiled as C17.
 
 The program prompts for:
 

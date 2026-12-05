@@ -92,6 +92,11 @@ int run_program(const std::string& executable,
 
 int build_test();
 
+// Compile generated ANSI C as strict C17. sources are names relative to workdir.
+int compile_generated_c(const std::string& compiler,
+                        const std::string& workdir,
+                        const std::vector<std::string>& sources);
+
 // ANSI C model header: prefix_NQ / prefix_NU and the other size macros
 // must match sdinfo and the sdgtopo initializer.
 int check_model_defs(const std::filesystem::path& defs,

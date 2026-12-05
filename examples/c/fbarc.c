@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <math.h>
+#include "fbar_defs.h"
 
 /* Body numbers (from the fbar_info file). */
 #define BODY_GROUND	(-1)
@@ -17,7 +18,7 @@
 #define NJOINTS	4
 
 /* State variables.  The state variable corresponding to
- * a particular joint axis can be obtained from the 
+ * a particular joint axis can be obtained from the
  * fbar_info file or by using the sdindx() routine.
  */
 #define NQ 3
@@ -34,7 +35,7 @@
 
 
 int
-main()
+main(void)
 {
     double	t, state[NSTATE], dstate[NSTATE],
 		frc[NJOINTS][3], trq[NJOINTS][3];
@@ -62,7 +63,7 @@ main()
     sdstab(2.,1.);	/* turn on constraint stabilization */
     flag = 1;
 
-    printf("%6s %14s %14s %14s %14s\n", 
+    printf("%6s %14s %14s %14s %14s\n",
 	"time", "crank pos", "crank vel", "reaction frc x", "reaction frc y");
 
     for (i=0; i<NSTEPS; i++) {
@@ -70,20 +71,22 @@ main()
 	if (err) printf("*** at t=%g got err=%d\n", t, err);
 	sdreac(frc,trq);
 	printf("%6g %14g %14g %14g %14g\n",
-	    t, state[ST_CRANK], state[NQ+ST_CRANK], 
+	    t, state[ST_CRANK], state[NQ+ST_CRANK],
 	    frc[JOINT_GND_CRANK][0], frc[JOINT_GND_CRANK][1]);
     }
 
     sdprinterr(stderr);
-	
+
     return 0;
 }
 
-/* 
+/*
  * Apply viscous damping torque to the crank joint.
  */
 void
-sduforce(double t, double *q, double *u)
+sduforce(double t, double* q, double* u)
 {
+    (void)t;
+    (void)q;
     sdhinget(JOINT_GND_CRANK, 0, -3.*u[ST_CRANK]);
 }
