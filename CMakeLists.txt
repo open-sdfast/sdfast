@@ -37,9 +37,8 @@ set_target_properties(calc libs sdfast PROPERTIES
 
 # On by default for a local build and for CI. Pass
 # -DSDFAST_WARNINGS_AS_ERRORS=OFF to keep going on a compiler that warns
-# where the CI compilers do not. Generated sdlib/dyn/sar files are
-# compiled by the test driver, not by these targets, and are not clean
-# under -Wall (implicit declarations, unused parameters).
+# where the CI compilers do not. Generated sdlib, dynamics, and analysis
+# files are compiled by the tests as strict C17, not by these targets.
 option(SDFAST_WARNINGS_AS_ERRORS
     "Treat warnings as errors for the generator and the test harness" ON)
 

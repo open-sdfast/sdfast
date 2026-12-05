@@ -473,10 +473,21 @@ void PRINT_SDINDX(FILE *F)
       0);
     efprintf(F, Lang->proc_dbegin);
     declare_sdgtopo_vars(F, DECL_NODSYM);
-    declare_vars(F, DECL_NODSYM,
-      VT_INTEGER, "offs",
-      VT_DUP,     "gotit",
-      0);
+    /* offs is assigned on every path that returns it. Languages that
+     * attach an initializer to the declaration still write
+     * `int offs = 0` so a compiler that does not track gotit does not
+     * report it as uninitialized. Separate-init languages keep the
+     * original combined declaration. */
+    if (Lang->flags & LANG_SEPARATE_INIT) {
+        declare_vars(F, DECL_NODSYM,
+          VT_INTEGER, "offs",
+          VT_DUP,     "gotit",
+          0);
+    } else {
+        declare_vars(F, DECL_NODSYM|DECL_INIT, VT_INTEGER, "offs", 0);
+        efprintf(F, " = 0;\n");
+        declare_vars(F, DECL_NODSYM, VT_INTEGER, "gotit", 0);
+    }
     DECL_CHKJAXIS(F);
     efprintf(F, Lang->proc_dend);
     efprintf(F, Lang->proc_sbegin);

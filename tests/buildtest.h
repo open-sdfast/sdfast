@@ -92,6 +92,20 @@ int run_program(const std::string& executable,
 
 int build_test();
 
+// Object file for a generated source. MSVC writes .obj; gcc and clang,
+// including MinGW, write .o. The stem follows the source name, so a
+// Windows sphere_d.c becomes sphere_d.obj or sphere_d.o.
+inline std::string generated_object(const std::string& compiler,
+                                    const std::string& source) {
+  const char* ext = compiler_is_msvc(compiler) ? ".obj" : ".o";
+  return std::filesystem::path(source).stem().string() + ext;
+}
+
+// Compile generated ANSI C as strict C17. sources are names relative to workdir.
+int compile_generated_c(const std::string& compiler,
+                        const std::string& workdir,
+                        const std::vector<std::string>& sources);
+
 // ANSI C model header: prefix_NQ / prefix_NU and the other size macros
 // must match sdinfo and the sdgtopo initializer.
 int check_model_defs(const std::filesystem::path& defs,

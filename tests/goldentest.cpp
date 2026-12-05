@@ -166,6 +166,12 @@ int check_one(bool update, const std::filesystem::path& source,
     std::cerr << "[FAIL] " << label << " size macros\n";
     rc = 1;
   }
+  if (lang == "c" &&
+      compile_generated_c(SDFAST_C_COMPILER, work.string(),
+                          {names.dyn, names.sar, names.lib}) != 0) {
+    std::cerr << "[FAIL] " << label << " strict C17\n";
+    rc = 1;
+  }
   if (rc == 0 && !update)
     std::cout << "[PASS] " << label << "\n";
   return rc;
@@ -192,12 +198,28 @@ bool compile_and_run_fbar(const std::string& lang, const std::filesystem::path& 
   std::string compiler;
   if (lang == "c") {
     compiler = SDFAST_C_COMPILER;
+    const std::string include_dir = std::filesystem::absolute(work).string();
+    if (compile_generated_c(compiler, work.string(),
+                            {names.dyn, names.sar, names.lib}) != 0)
+      return false;
     if (compiler_is_msvc(compiler)) {
-      args = {"/nologo", "/TC", "/Fe:fbar.exe", driver.string(), names.dyn,
-              names.sar, names.lib};
+      args = {"/nologo", "/std:c17", "/W4", "/WX", "/TC", "/c",
+              "/I", include_dir, "/Fodriver.obj", driver.string()};
+      if (run_program(compiler, args, work.string()) != 0)
+        return false;
+      args = {"/nologo", "/Fe:fbar.exe", "driver.obj",
+              generated_object(compiler, names.dyn),
+              generated_object(compiler, names.sar),
+              generated_object(compiler, names.lib)};
     } else {
-      args = {"-std=gnu89", driver.string(), names.dyn, names.sar, names.lib,
-              "-lm", "-o", "fbar"};
+      args = {"-std=c17", "-Wall", "-Wextra", "-Wpedantic", "-Werror",
+              "-I", include_dir, "-c", driver.string(), "-o", "driver.o"};
+      if (run_program(compiler, args, work.string()) != 0)
+        return false;
+      args = {"-o", "fbar", "driver.o",
+              generated_object(compiler, names.dyn),
+              generated_object(compiler, names.sar),
+              generated_object(compiler, names.lib), "-lm"};
     }
   } else {
     compiler = SDFAST_FORTRAN_COMPILER;

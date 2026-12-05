@@ -488,8 +488,7 @@ int test_sdfast_example(const test_program& t,
 
   std::vector<std::string> args;
   if (t.lang == "c" && base == "sphere") {
-    // sphere.c is C17 and is held to the same warnings as the generator.
-    // Generated files still use implicit declarations, so they stay gnu89.
+    // sphere.c and the generated sources are strict C17.
     const std::string cc = SDFAST_C_COMPILER;
     const std::string include_dir =
         std::filesystem::absolute(build_dir).string();
@@ -502,15 +501,13 @@ int test_sdfast_example(const test_program& t,
               "/Fosphere.obj", driver_path.string()};
       if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
         return EXIT_FAILURE;
-      for (const std::string& src : {dyn, sar, sdlib}) {
-        args = {"/nologo", "/TC", "/c", src};
-        if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
-          return EXIT_FAILURE;
-      }
-      std::string dyn_obj = std::filesystem::path(dyn).stem().string() + ".obj";
-      std::string sar_obj = std::filesystem::path(sar).stem().string() + ".obj";
-      args = {"/nologo", "/Fe:sphere.exe", "sphere.obj", dyn_obj, sar_obj,
-              "sdlib.obj"};
+      if (compile_generated_c(cc, build_dir.string(), {dyn, sar, sdlib}) !=
+          EXIT_SUCCESS)
+        return EXIT_FAILURE;
+      args = {"/nologo", "/Fe:sphere.exe", "sphere.obj",
+              generated_object(cc, dyn),
+              generated_object(cc, sar),
+              generated_object(cc, sdlib)};
       if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
         return EXIT_FAILURE;
     } else {
@@ -519,26 +516,45 @@ int test_sdfast_example(const test_program& t,
               "-c", driver_path.string(), "-o", "sphere.o"};
       if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
         return EXIT_FAILURE;
-      args = {"-std=gnu89", "-c", dyn, "-o", "sphere_dyn.o"};
-      if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
+      if (compile_generated_c(cc, build_dir.string(), {dyn, sar, sdlib}) !=
+          EXIT_SUCCESS)
         return EXIT_FAILURE;
-      args = {"-std=gnu89", "-c", sar, "-o", "sphere_sar.o"};
-      if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
-        return EXIT_FAILURE;
-      args = {"-std=gnu89", "-c", sdlib, "-o", "sdlib.o"};
-      if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
-        return EXIT_FAILURE;
-      args = {"-o", base, "sphere.o", "sphere_dyn.o", "sphere_sar.o", "sdlib.o",
-              "-lm"};
+      /* Object names follow the generated source names, so Windows
+       * sphere_d.c links as sphere_d.o rather than sphere_dyn.o. */
+      args = {"-o", base, "sphere.o",
+              generated_object(cc, dyn),
+              generated_object(cc, sar),
+              generated_object(cc, sdlib), "-lm"};
       if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
         return EXIT_FAILURE;
     }
   } else if (t.lang == "c") {
-    args = {"-std=gnu89", driver_path.string(), dyn, sar, sdlib, "-lm", "-o",
-            base};
-
-    if (run_program(SDFAST_C_COMPILER, args, build_dir.string()) !=
+    const std::string cc = SDFAST_C_COMPILER;
+    const std::string include_dir =
+        std::filesystem::absolute(build_dir).string();
+    if (compile_generated_c(cc, build_dir.string(), {dyn, sar, sdlib}) !=
         EXIT_SUCCESS)
+      return EXIT_FAILURE;
+    if (compiler_is_msvc(cc)) {
+      args = {"/nologo", "/std:c17", "/W4", "/WX", "/TC", "/c",
+              "/I", include_dir, "/Fodriver.obj", driver_path.string()};
+      if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
+        return EXIT_FAILURE;
+      args = {"/nologo", "/Fe:" + base + ".exe", "driver.obj",
+              generated_object(cc, dyn),
+              generated_object(cc, sar),
+              generated_object(cc, sdlib)};
+    } else {
+      args = {"-std=c17", "-Wall", "-Wextra", "-Wpedantic", "-Werror",
+              "-I", include_dir, "-c", driver_path.string(), "-o", "driver.o"};
+      if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
+        return EXIT_FAILURE;
+      args = {"-o", base, "driver.o",
+              generated_object(cc, dyn),
+              generated_object(cc, sar),
+              generated_object(cc, sdlib), "-lm"};
+    }
+    if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
       return EXIT_FAILURE;
   }
 
@@ -605,6 +621,27 @@ int test_sdfast_example(const test_program& t,
   return EXIT_SUCCESS;
 }
 
+int compile_generated_c(const std::string& compiler,
+                        const std::string& workdir,
+                        const std::vector<std::string>& sources) {
+  for (const std::string& src : sources) {
+    std::vector<std::string> args;
+    const std::string obj = generated_object(compiler, src);
+    if (compiler_is_msvc(compiler)) {
+      args = {"/nologo", "/std:c17", "/W4", "/WX", "/TC", "/c",
+              "/Fo" + obj, src};
+    } else {
+      args = {"-std=c17", "-Wall", "-Wextra", "-Wpedantic", "-Werror",
+              "-c", src, "-o", obj};
+    }
+    if (run_program(compiler, args, workdir) != EXIT_SUCCESS) {
+      std::cerr << "strict C17 compile failed: " << src << "\n";
+      return EXIT_FAILURE;
+    }
+  }
+  return EXIT_SUCCESS;
+}
+
 int build_test() {
 
   std::filesystem::path project_root = SDFAST_SOURCE_DIR;
@@ -612,15 +649,18 @@ int build_test() {
   std::filesystem::path sdfast_bin = SDFAST_BIN_PATH;
   std::filesystem::path sdfast_examples = project_root / "examples";
 
-  // cl.exe does not accept the gcc/gfortran flags the other examples use.
-  // sphere.c is C17 and is compiled with /W4 /WX. Golden comparison still
-  // runs on MSVC; the fbar numeric test invokes cl itself.
+  // Fortran examples pass gfortran flags. C examples use cl on MSVC.
   if (compiler_is_msvc(SDFAST_C_COMPILER)) {
-    test_program sphere = {"c", "sphere", "sphere.c"};
-    int rc = test_sdfast_example(sphere, sdfast_examples, sdfast_bin);
-    std::cout << "[SKIP] other example compile tests on MSVC "
-                 "(gcc-style flags).\n";
-    return rc;
+    bool all_passed = true;
+    for (const test_program& t :
+         {test_program{"c", "fbar", "fbarc.c"},
+          test_program{"c", "sphere", "sphere.c"}}) {
+      if (test_sdfast_example(t, sdfast_examples, sdfast_bin) != EXIT_SUCCESS)
+        all_passed = false;
+    }
+    std::cout << "[SKIP] Fortran example compile tests on MSVC "
+                 "(gfortran flags).\n";
+    return all_passed ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 
   std::vector<test_program> test_programs = {
