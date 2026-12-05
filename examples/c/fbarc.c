@@ -21,8 +21,8 @@
  * a particular joint axis can be obtained from the
  * fbar_info file or by using the sdindx() routine.
  */
-#define NQ 3
-#define NU 3
+#define NQ SD_NQ
+#define NU SD_NU
 #define NSTATE (NQ+NU)
 #define ST_CRANK        0
 #define ST_ROCKER       1

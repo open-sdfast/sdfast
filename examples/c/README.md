@@ -174,3 +174,39 @@ rotation about z and its rate: 90 2
 rotation about x and its rate: 0 0
 angular velocity: 0 0 -2
 ```
+
+## Four-bar
+
+This is Tutorial 1 from the SD/FAST manual. A simple mechanism is
+assembled, initialized, and simulated. The C driver is `fbarc.c`.
+Reading that tutorial is the best explanation of those steps. A Fortran
+example lives in `examples/fortran`.
+
+### Files
+
+- `fbar.sd` is the SD/FAST input.
+- `fbarc.c` is the user-written driver. It includes `fbar_defs.h`.
+- `sdfast -lc -ge fbar.sd` also writes the dynamics file, the analysis
+  file, the information file, and `sdlib.c`.
+
+On Linux and macOS those names are `fbar_dyn.c`, `fbar_sar.c`, and
+`fbar_info`. On Windows they are `fbar_d.c`, `fbar_s.c`, and `fbar_i`.
+`fbar_defs.h` keeps that name on every platform.
+
+### Build and run
+
+From this directory, on Linux or macOS:
+
+```sh
+sdfast -lc -ge fbar.sd
+cc -std=c17 -Wall -Wextra -Wpedantic -Werror -c fbarc.c
+cc -std=c17 -Wall -Wextra -Wpedantic -Werror -c fbar_dyn.c \
+    fbar_sar.c sdlib.c
+cc -o fbar fbarc.o fbar_dyn.o fbar_sar.o sdlib.o -lm
+./fbar
+```
+
+`fbar_defs.h` has to be in this directory, or on the compiler's include
+path, because `fbarc.c` includes it. The program reads no input. On
+Windows, compile `fbar_d.c` and `fbar_s.c` instead. MSVC uses `.obj`
+rather than `.o`.
