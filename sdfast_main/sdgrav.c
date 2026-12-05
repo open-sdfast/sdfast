@@ -481,6 +481,10 @@ void PRINT_SDINDX(FILE *F)
     efprintf(F, Lang->proc_dend);
     efprintf(F, Lang->proc_sbegin);
 
+    /* Every path that returns offs assigns it. Initialize anyway so a
+     * compiler that does not track gotit still sees a defined value. */
+    efprintf(F, "offs%=0%;\n");
+
     /* If we're given an illegal joint,axis pair post an error and
      * return the lowest legal index to avoid core dumps. 
      */

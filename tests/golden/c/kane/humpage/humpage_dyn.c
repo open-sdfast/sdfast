@@ -2038,6 +2038,7 @@ sdindx(int joint,
 {
     int offs,gotit;
 
+    offs = 0;
     if (sdchkjaxis(36,joint,axis) != 0) {
         return 0;
     }

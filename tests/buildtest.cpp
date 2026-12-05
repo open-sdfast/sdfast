@@ -519,8 +519,12 @@ int test_sdfast_example(const test_program& t,
       if (compile_generated_c(cc, build_dir.string(), {dyn, sar, sdlib}) !=
           EXIT_SUCCESS)
         return EXIT_FAILURE;
-      args = {"-o", base, "sphere.o", "sphere_dyn.o", "sphere_sar.o", "sdlib.o",
-              "-lm"};
+      /* Object names follow the generated source names, so Windows
+       * sphere_d.c links as sphere_d.o rather than sphere_dyn.o. */
+      args = {"-o", base, "sphere.o",
+              std::filesystem::path(dyn).stem().string() + ".o",
+              std::filesystem::path(sar).stem().string() + ".o",
+              std::filesystem::path(sdlib).stem().string() + ".o", "-lm"};
       if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
         return EXIT_FAILURE;
     }
