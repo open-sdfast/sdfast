@@ -56,5 +56,5 @@
        fb(3) = 0d0
        call SDTRANS(A,fb,B,fb)
        call SDPOINTF(B,com,fb)
-       return 
+       return
        end

@@ -1,4 +1,4 @@
-# This is the Input File for the Quick Return example.   Here is 
+# This is the Input File for the Quick Return example.   Here is
 # a rough sketch of our initial assembled configuration:
 #
 #       <-===-o-----
@@ -6,9 +6,9 @@
 #             |                               x    |
 #             |  oG                                | y
 #             | /                                  V
-#             |/   
-#            |o|    
-#             | 
+#             |/
+#            |o|
+#             |
 #             o------oG                G=connection to ground
 #
 # This is (roughly) the reference configuration.  Note that the crank

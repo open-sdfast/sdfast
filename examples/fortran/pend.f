@@ -38,7 +38,7 @@ c  Perform static analysis for mass = 10 kg (default) and spring bias as shown.
 
 c  EXERCISE #2: PERTURBATION ANALYSIS TO VERIFY STABLE EQUILIBRIUM
 
-c  Perturb solution slightly and run a motion analysis at static configuration 
+c  Perturb solution slightly and run a motion analysis at static configuration
 c  to verify no unstable motion occurs.
 c  Note that FLAG = 1 must be set each time SDMOTION is first called or
 c  the state is changed discontinuously, such as after an impulsive load.
@@ -49,7 +49,7 @@ c  the state is changed discontinuously, such as after an impulsive load.
         WRITE (6,*) 'Exercise 2: Perturbation Analysis'
         WRITE (6,*) ' '
         WRITE (6,*) 'Check subsequent motion to verify static condition:'
-        WRITE (6,*) 
+        WRITE (6,*)
      +'      Time (sec)             Angle(rad)           Rate(rad/sec)'
         DO 10 ILOOP = 1, NSTEP
           CALL SDMOTION(T,Y,DY,DT,CTOL,TOL,FLAG,ERR)
@@ -76,7 +76,7 @@ c  EXERCISE #4: CHECK F=MA
 
 c  Set spring bias to zero to allow the pendulum to fall.
 c  At the instant of release, check that F = ma for all three axes.
-c  Note that setting DT = 0 causes the derivatives to be evaluated, but 
+c  Note that setting DT = 0 causes the derivatives to be evaluated, but
 c  not propagated.
         BIAS = 0.0D0
         DT = 0.0D0
@@ -108,15 +108,15 @@ c  Get the current values of the pendulum mass and gravity for F = ma eqn.
         WRITE (6,*) 'Acceleration = '
         WRITE (6,1000) ACC
         WRITE (6,*)
-        WRITE (6,*) 
+        WRITE (6,*)
      +'Check if sum of external forces equals mass*acceleration:'
         WRITE (6,*) '(along three inertial unit vectors, n1, n2, and n3)'
         WRITE (6,*) '                F        =     m       a       ?'
-        WRITE (6,*) ' n1: ',FORCE(1,1)+M1*GRAV(1)+FVEC(1), 
+        WRITE (6,*) ' n1: ',FORCE(1,1)+M1*GRAV(1)+FVEC(1),
      +' = ',M1*ACC(1),' ?'
-        WRITE (6,*) ' n2: ',FORCE(1,2)+M1*GRAV(2)+FVEC(2), 
+        WRITE (6,*) ' n2: ',FORCE(1,2)+M1*GRAV(2)+FVEC(2),
      +' = ',M1*ACC(2),' ?'
-        WRITE (6,*) ' n3: ',FORCE(1,3)+M1*GRAV(3)+FVEC(3), 
+        WRITE (6,*) ' n3: ',FORCE(1,3)+M1*GRAV(3)+FVEC(3),
      +' = ',M1*ACC(3),' ?'
         PAUSE 'DONE WITH EXERCISE #4'
 
@@ -126,7 +126,7 @@ c  Set DT = 0.05 to allow motion to propagate for a while
         WRITE (6,*) ' '
         WRITE (6,*) 'Exercise 5: Motion Analysis After Release'
         WRITE (6,*) ' '
-        WRITE (6,*) 
+        WRITE (6,*)
      +'      Time (sec)             Angle(rad)           Rate(rad/sec)'
         DT = 0.05D0
         NSTEP = 200

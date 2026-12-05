@@ -1,7 +1,7 @@
 #
-#  This is an SD/FAST System Description File describing the four-body 
+#  This is an SD/FAST System Description File describing the four-body
 #  spacecraft from Tutorial 3 of the SD/FAST User's Manual (version B).
-#  This is derived from Appendix B of the original (version A) SD/FAST 
+#  This is derived from Appendix B of the original (version A) SD/FAST
 #  User's Manual, with an additional body (a scanner) attached to the camera.
 #
 body = bus
@@ -10,7 +10,7 @@ body = bus
              ?    316   -34.6
              ?     ?    440
 
-body = clock  inb = bus  joint = pin 
+body = clock  inb = bus  joint = pin
   mass = 6.8
   inertia = 0.35  0.35  0
   bodyToJoint =  0  0  -0.75

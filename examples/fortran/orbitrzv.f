@@ -25,12 +25,12 @@ c first bracket region where solution lies.
             miss(i,j) = dsqrt(res(1)*res(1) + res(2)*res(2))
           end do
         end do
- 
+
         do i = 1,5
            write(6,100) (miss(i,j),j=1,5)
            write(10,100) (miss(i,j),j=1,5)
         end do
- 
+
  100    format(5(e12.5,2x))
         pause 'DONE WITH BRACKETING TABLE'
 
@@ -137,5 +137,5 @@ c the value of x and y after a quarter period is returned as the residual.
        fb(3) = 0d0
        call SDTRANS(A,fb,B,fb)
        call SDPOINTF(B,com,fb)
-       return 
+       return
        end

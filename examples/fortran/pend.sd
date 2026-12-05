@@ -3,7 +3,7 @@
 #  This is an SD/FAST input file describing the pendulum example in
 #  Tutorial 2 of the SD/FAST User's Manual.
 #
-#  The system is a one degree of freedom pendulum with gravity acting 
+#  The system is a one degree of freedom pendulum with gravity acting
 #  in the -n2 direction; the pin joint along n3.
 #
 
