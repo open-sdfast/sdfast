@@ -121,7 +121,10 @@ execute the following commands:
 
       The -ge flag says `generate everything', and -lc says `language C',
       so you get:
-          sphere_info sphere_dyn.c sphere_sar.c sdlib.c
+          sphere_defs.h sphere_info sphere_dyn.c sphere_sar.c sdlib.c
+
+      sphere.c includes sphere_defs.h, so that header has to be in the
+      same directory as sphere.c, or on the compiler's include path.
 
    2. cc -o sphere sphere.c sphere_dyn.c sphere_sar.c sdlib.c
 

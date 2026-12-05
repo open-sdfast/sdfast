@@ -24,6 +24,8 @@ target_link_libraries(sdfast_tests
 add_test(NAME sdfast_selfcheck COMMAND sdfast_tests selfcheck)
 add_test(NAME sdfast_golden COMMAND sdfast_tests golden)
 add_test(NAME sdfast_numeric COMMAND sdfast_tests numeric)
+# The build test compiles examples/c/sphere.c against the generated
+# sphere_defs.h. buildtest.cpp adds that output directory to the include path.
 add_test(NAME sdfast_build COMMAND sdfast_tests build)
 
 # Rerun sdfast on the .sd files stored under tests/golden and rewrite
