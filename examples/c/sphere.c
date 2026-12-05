@@ -126,7 +126,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #endif
 
-#include "sphere.h"
+#include "sphere_defs.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -145,19 +145,19 @@
 #define INNER    2    /* the body (frame) number of the inner sphere */
 #define OUTER    GROUND    /* body number of outer sphere, here same as ground */
 
-/* state variables */
-#define NQ    7
-#define NU    6
-#define NEQ    (NQ+NU)
+/* Short names for the sizes in sphere_defs.h.
+ * NC is prescribed motion plus user constraints (SD_NUSERC).
+ */
+#define NQ SD_NQ
+#define NU SD_NU
+#define NC SD_NC
+#define NEQ (NQ + NU)
 
-/* constraints (includes both prescribed motion and user constraints) */
-#define NC            3
 #define MULT_NORMAL   0    /* meaning of multipliers */
 #define MULT_SLIPX    1
 #define MULT_SLIPZ    2
 
-/* these are the user constraint numbers */
-#define NUSERC    2
+/* User constraints: slipx, then slipz. */
 #define CSLIPX    0
 #define CSLIPZ    1
 
@@ -238,9 +238,9 @@ static int syscond = COND_UNKNOWN;
  */
 static double slipdir[3];
 
-static int deriv(double t, double y[], double dy[], double param[], int* status);
+static void deriv(double t, double y[], double dy[], double param[], int* status);
 static void impact(double t, double y[], double imp[]);
-static int resid(double impr[], double param[], double fret[]);
+static void resid(double impr[], double param[], double fret[]);
 static void getslipdir(double dir[]);
 static void contact(const double q[], double pt[], double velr[]);
 static void contactacc(double pt[], double accr[]);
@@ -397,7 +397,7 @@ int main(void)
  *
  * This routine is normally called by the integrator.
  */
-static int deriv(double t, double y[], double dy[], double param[], int* status)
+static void deriv(double t, double y[], double dy[], double param[], int* status)
 {
     static double lastnormal = 0.;
     double prevnorm, frc[3], dir[3], radial, radialv;
@@ -577,7 +577,6 @@ allDone:
         }
         sdclearerr();
     }
-    return 0;
 }
 
 /*
@@ -670,7 +669,7 @@ tryagain:
  * This routine is normally called by the root finder, which responds by
  * attempting to adjust the impulse until the error goes to zero.
  */
-static int resid(double impr[], double param[], double fret[])
+static void resid(double impr[], double param[], double fret[])
 {
     double qdot[NQ], udot1[NU], udot2[NU], imp[3];
     double cpt[3], cptvr[3], nvel;
@@ -697,7 +696,6 @@ static int resid(double impr[], double param[], double fret[])
     fret[0] = cptvr[0];
     fret[1] = cptvr[1] + param[COEF]*nvel;
     fret[2] = cptvr[2];
-    return 0;
 }
 
 /* These routines define the two user constraints. */
