@@ -491,8 +491,14 @@ int test_sdfast_example(const test_program& t,
     // sphere.c is C17 and is held to the same warnings as the generator.
     // Generated files still use implicit declarations, so they stay gnu89.
     const std::string cc = SDFAST_C_COMPILER;
+    const std::string include_dir =
+        std::filesystem::absolute(build_dir).string();
     if (compiler_is_msvc(cc)) {
+      // sphere.c includes the generated sphere_defs.h. The compiler's
+      // cwd is build_dir, but quoted includes are first sought next to
+      // the driver, so the generated directory has to be named explicitly.
       args = {"/nologo", "/std:c17", "/W4", "/WX", "/TC", "/c",
+              "/I", include_dir,
               "/Fosphere.obj", driver_path.string()};
       if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
         return EXIT_FAILURE;
@@ -509,6 +515,7 @@ int test_sdfast_example(const test_program& t,
         return EXIT_FAILURE;
     } else {
       args = {"-std=c17", "-Wall", "-Wextra", "-Wpedantic", "-Werror",
+              "-I", include_dir,
               "-c", driver_path.string(), "-o", "sphere.o"};
       if (run_program(cc, args, build_dir.string()) != EXIT_SUCCESS)
         return EXIT_FAILURE;
