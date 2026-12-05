@@ -115,11 +115,10 @@ int check_one(bool update, const std::filesystem::path& source,
   int rc = 0;
   for (const auto& filename : produced) {
     std::filesystem::path actual_path = work / filename;
-    std::string canon = canonical_output_name(filename);
     const bool is_lib = filename == names.lib;
     std::filesystem::path golden_path =
-        is_lib ? source / "tests" / "golden" / "lib" / canon
-               : golden_dir / canon;
+        is_lib ? source / "tests" / "golden" / "lib" / filename
+               : golden_dir / filename;
     if (!std::filesystem::exists(actual_path)) {
       std::cerr << "[FAIL] " << label << " did not write " << filename << "\n";
       rc = 1;
@@ -156,7 +155,7 @@ int check_one(bool update, const std::filesystem::path& source,
                                 : normalize_generated(golden_raw, {});
     std::string report;
     if (!compare_texts(actual, golden, {}, report)) {
-      std::cerr << "[FAIL] " << label << " " << canon << "\n" << report;
+      std::cerr << "[FAIL] " << label << " " << filename << "\n" << report;
       rc = 1;
     }
   }

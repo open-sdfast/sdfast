@@ -483,7 +483,7 @@ GET_INPUTS(SystemInfo_t *sys)
     /* {basename}_defs.h when the header is requested. It is in the
      * default set (dish); -gh and -ge request it explicitly. -fh
      * overrides the path. Only languages with LANG_MODEL_HEADER
-     * emit it. The name is not given a short Windows suffix. */
+     * emit it. */
     if ((Lang->flags & LANG_MODEL_HEADER) &&
         sdfast_opt.genhdr &&
         sdfast_opt.basename &&
