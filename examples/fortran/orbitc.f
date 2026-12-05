@@ -29,7 +29,7 @@
        yd0 =0d0
 
        parm(1) = x0
-       parm(2) = y0 
+       parm(2) = y0
        parm(3) = NQ
        parm(4) = t
 
@@ -38,7 +38,7 @@
        end do
        lock(SDINDX(B,1)) = 0
        lock(SDINDX(B,2)) = 0
-       nfunc =NF 
+       nfunc =NF
        maxeval = 500
 
        call SDROOT(setq,y,parm,nfunc,NQ,0,lock,1d-8,0d0,
@@ -108,11 +108,11 @@
 
          call SDGETMASS(i,mb)
          call SDGETINER(i,ib)
-  
+
          a1(1) = 1d0
          a1(2) = 0d0
          a1(3) = 0d0
-       
+
          call SDPOS(i,com,pos)
          call SDTRANS(GROUND,pos,i,pos)
          call SDTRANS(A,a1,i,a1)

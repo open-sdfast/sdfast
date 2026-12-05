@@ -46,7 +46,7 @@ static void pause(char msg[])
 	printf("Press any key to continue..");
 	fgetc(stdin);
 }
-//	
+//
 //	getsdinfo   --  get sizing info from SD/FAST model
 //
 //	Ref. section R17 of SD/FAST manual
@@ -58,8 +58,8 @@ static void getsdinfo(int &nq, int &nu, int &njnt)
 	int ndof = info[kInfoNDOF];			// number of degress of freedom
 	int nc = info[kInfoNC];				// number of constraints
 	int nloop = info[kInfoNLOOP];		// number of loop joints
-	int nb = info[kInfoNB];				// number of 6DOF/ball joints in tree 
-	nq = ndof+nb;						//  
+	int nb = info[kInfoNB];				// number of 6DOF/ball joints in tree
+	nq = ndof+nb;						//
 	nu = ndof;
 	njnt = nbod+nloop;					// number of joint
 }
@@ -101,7 +101,7 @@ int main()
 	printf("DONE WITH EXERCISE #1\n");
 
 //	EXERCISE #2: PERTURBATION ANALYSIS TO VERIFY STABLE EQUILIBRIUM
-//	Perturb solution slightly and run a motion analysis at static configuration 
+//	Perturb solution slightly and run a motion analysis at static configuration
 //	to verify no unstable motion occurs.
 //	Note that FLAG = 1 must be set each time SDMOTION is first called or
 //	the state is changed discontinuously, such as after an impulsive load.
@@ -136,23 +136,23 @@ int main()
 //  EXERCISE #4: CHECK F=MA
 //  Set spring bias to zero to allow the pendulum to fall.
 //  At the instant of release, check that F = ma for all three axes.
-//  Note that setting DT = 0 causes the derivatives to be evaluated, but 
+//  Note that setting DT = 0 causes the derivatives to be evaluated, but
 //  not propagated.
 	bias = 0.0;
 	dt = 0.0;
 	flag = 1;							// ***TEMP***
 	sdmotion(&t,y,dy,dt,ctol,tol,&flag,&err);
 //  Get reaction forces and torques acting on the pendulum
-	sdvector3* force = new sdvector3[njnt];			// allocate force array, 
+	sdvector3* force = new sdvector3[njnt];			// allocate force array,
 	assert(force != NULL);
 	sdvector3* torque = new sdvector3[njnt];
 	assert(torque != NULL);
 	sdreac(force,torque);
 	printf("\nExercise 4: Check F=ma on Released Pendulum\n");
-	printf("   Force = ");	
+	printf("   Force = ");
 	printvector(stdout,force[pendpinindx]);
 	printf("  Torque = ");
-	printvector(stdout,torque[pendpinindx]);		
+	printvector(stdout,torque[pendpinindx]);
 	printf("\n");
 //  Transform the force vector from the pendulum frame to the inertial frame
 	sdtrans(pendbodynum,force[pendpinindx],groundbodynum,force[pendpinindx]);
@@ -243,7 +243,7 @@ void sduforce(double t, double q[], double u[])
 	vvec[1] = gndpnt[1] - posp[1];
 	vvec[2] = gndpnt[2] - posp[2];
 	double mag = sqrt( SQR(vvec[0]) + SQR(vvec[1]) + SQR(vvec[2]));
-	if ( mag > 1.0e-15 ) 
+	if ( mag > 1.0e-15 )
 	{
 		vvec[0] = vvec[0] / mag;
 		vvec[1] = vvec[1] / mag;

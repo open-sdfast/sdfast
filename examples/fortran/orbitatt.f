@@ -70,5 +70,5 @@
        tb(2) = 3d0*n*n*(a1(3)*vec(1) - a1(1)*vec(3))
        tb(3) = 3d0*n*n*(a1(1)*vec(2) - a1(2)*vec(1))
        call SDBODYT(B,tb)
-       return 
+       return
        end

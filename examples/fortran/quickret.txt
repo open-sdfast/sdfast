@@ -18,7 +18,7 @@ quickly retracts back to the starting position, ready to repeat the cycle.
 
 The mechanism consists of five moving links plus the ground.  The links are
 connected by five revolute joints and two sliding joints. The dimensions and
-mass properties are given in the SD/FAST System Description File.  During some 
+mass properties are given in the SD/FAST System Description File.  During some
 of the following analyses a motor is used to exert a hinge torque on the joint
 connecting the crank to ground. The motor torque is specified as a
 function of the joint angle rate, using a torque-rpm curve (in this case, a
@@ -44,7 +44,7 @@ This example is composed of three files:
 To generate, compile and link this example into an executable `quickret',
 execute the following commands (on Unix workstations):
 
-   1. sdfast -ge quickret.sd  
+   1. sdfast -ge quickret.sd
 
       The -ge flag says `generate everything', so you get:
            quickret_info quickret_dyn.f quickret_sar.f sdlib.f
@@ -52,10 +52,10 @@ execute the following commands (on Unix workstations):
    2. sdfast -gl -psd2
 
       The -gl flag says `generate library only'.  -psd2 says make all the
-      generated routines begin with prefix `sd2' instead of the default 
-      prefix `sd'.  This gives us a duplicate library (sd2lib.f) with 
-      unique routine names, needed because we will be using the root 
-      finder on a residual-calculating routine which itself calls the root 
+      generated routines begin with prefix `sd2' instead of the default
+      prefix `sd'.  This gives us a duplicate library (sd2lib.f) with
+      unique routine names, needed because we will be using the root
+      finder on a residual-calculating routine which itself calls the root
       finder.
 
    3. f77 -o quickret quickret.f quickret_dyn.f quickret_sar.f sdlib.f sd2lib.f
@@ -63,8 +63,8 @@ execute the following commands (on Unix workstations):
       Compile, link and put the executable in `quickret'.
       The -u and -C flags can also be very helpful
       for debugging.  If you will be changing quickret.f (a good idea for
-      familiarizing yourself with the SD/FAST capabilities) you will want 
-      to avoid recompilation of the other files.  That can be done using 
+      familiarizing yourself with the SD/FAST capabilities) you will want
+      to avoid recompilation of the other files.  That can be done using
       the -c flag:
            f77 -c quickret_dyn.f quickret_sar.f sdlib.f sd2lib.f
       and then linking with the appropriate object files:
@@ -77,15 +77,15 @@ Implementation of the Analyses
 The analysis program quickret.f is divided into six separate analyses
 of the Quick Return mechanism.  The following discussions of these
 analyses may be helpful in following the code, although the discussion
-in Tutorial 4 of the SD/FAST User's Manual is much more extensive.  The 
-numbering below corresponds to the `exercise' numbers in the code.  You 
+in Tutorial 4 of the SD/FAST User's Manual is much more extensive.  The
+numbering below corresponds to the `exercise' numbers in the code.  You
 may wish to refer to the code while reading these discussions.
 
 In the code, we follow the convention that any routine which was generated
 by SD/FAST is written in uppercase.  User-written routines are in lower
 case.  Note that all the SD/FAST-generated routines begin with the prefix
 `SD', although we also call a duplicate of `SDROOT' generated with the
-prefix `SD2' as described above.  Symbols (constants) defined in FORTRAN 
+prefix `SD2' as described above.  Symbols (constants) defined in FORTRAN
 parameter statements are also written in all uppercase.  Other symbols are in
 lower case.
 
@@ -125,9 +125,9 @@ rates with compatible initial velocities.
 
 2. Inverse Dynamics
 
-For this exercise, the crank is driven with a constant rotation rate. We are 
+For this exercise, the crank is driven with a constant rotation rate. We are
 interested in computing the position, velocity and acceleration of
-the tool, and the angular orientation, angular velocity, and angular 
+the tool, and the angular orientation, angular velocity, and angular
 acceleration of the coupler and rocker. We will also compute the extension
 of the sliding joint between the coupler and the sleeve, as well as the
 sliding velocity and acceleration. This information is purely kinematic. It
@@ -162,7 +162,7 @@ advantage. For the quick-return, this is defined to be the ratio
 between the force applied by the cutter and the torque applied
 to the crank, when the system is in static equilibrium. This is
 done in SD/FAST by prescribing the crank angle to a desired value
-and prescribing the velocity and acceleration to be zero. SD/FAST then 
+and prescribing the velocity and acceleration to be zero. SD/FAST then
 computes the torque needed to enforce the prescribed motion.
 
 The mechanical advantage varies during the mechanism cycle.  In the
@@ -170,7 +170,7 @@ example code, we output the mechanical advantage as calculated at
 each one degree increment of crank position in a complete cycle.
 As can be seen in the graph of this data, there are two positions
 in the cycle in which the mechanical advantage increases rapidly.
-(It would be infinite at these points if we sampled at exactly the 
+(It would be infinite at these points if we sampled at exactly the
 right crank angles.)  During the remainder of the cycle, the mechanical
 advantage remains relatively flat, which may indicate that the
 mechanism has been designed well.
@@ -185,7 +185,7 @@ routines.
 In this exercise, a motor model is used to apply a torque to the
 crank and the system response is obtained.  The motor torque
 is a function of the motor rpm, so the system response is transient.
-In the code, we output from this analysis the crank angle, velocity, and 
+In the code, we output from this analysis the crank angle, velocity, and
 acceleration as a function of time.  It is interesting to note that
 after a complete rotation of the crank, the ending crank velocity is
 substantially different than the initial crank velocity of 20 rad/s.
@@ -213,7 +213,7 @@ stability of the motion (that is, after some number of cycles the mechanism
 will settle into the limit cycle).  This is seen from the slope of the
 graph.
 
-This exercise does not use any SD/FAST routines not already illustrated, 
+This exercise does not use any SD/FAST routines not already illustrated,
 but shows additional application of them.
 
 
@@ -228,13 +228,13 @@ root-finder supplied with SD/FAST.  A function is constructed which computes
 the crank terminal velocity for a given initial crank velocity, and then
 returns the difference (residual).  This can be thought of as a single-valued
 nonlinear function of the initial velocity.  The root-finder automatically
-searches for a root of this function, which would represent an initial 
-velocity which produces an identical terminal velocity.  (Note that this 
+searches for a root of this function, which would represent an initial
+velocity which produces an identical terminal velocity.  (Note that this
 represents the simplest possible use of the root-finder which can,
 in general, simultaneously solve sets of constrained nonlinear functions
 of multiple variables.)
 
-The constructed residual function actually performs the dynamic analysis 
+The constructed residual function actually performs the dynamic analysis
 described earlier.  This involves calls to the Simplified Analysis Routines
 SDASSEMBLE and SDINITVEL for computing compatible initial conditions.  These
 routines are themselves built on the SD/FAST root finder SDROOT.  Since

@@ -42,9 +42,9 @@ c******************************************************
 c  Exercise 2: Test mechanical advantage
 c******************************************************
 
-c If we apply a unit torque to the input shaft, the gear train 
-c will be static if we apply the correct load to the output shaft. 
-c The right torque is the inverse of the velocity ratio.  
+c If we apply a unit torque to the input shaft, the gear train
+c will be static if we apply the correct load to the output shaft.
+c The right torque is the inverse of the velocity ratio.
        torque = - y(NQ+SDINDX(B,1)) / y(NQ+SDINDX(E,1))
 
        call SDSTATE(t,y,y(NQ+1))
@@ -91,7 +91,7 @@ c Compute power flow into E from D
        call SDTRANS(F,frc2,GROUND,frc2)
        power = vel(3)*frc2(3)
        write(6,103) 'E_D',vel(3),frc2(3),power
-       
+
 102    format(3x,a9,a20,a20,a20)
 103    format(a9,10x,f12.5,10x,e12.5,10x,f12.5)
 
@@ -111,8 +111,8 @@ c******************************************************
        real*8 fp(3),com(3),ra(3),rb(3),pa(3),pb(3),phat(3)
        data com/3*0d0/
 
-c Get coordinates of contact point in case frame the vector fp is 
-c the vector fixed in the case from the case mass center to the 
+c Get coordinates of contact point in case frame the vector fp is
+c the vector fixed in the case from the case mass center to the
 c contact point.
 
        call SDPOS(case,fp,phat)
@@ -259,8 +259,8 @@ c transform tooth force into gear2 frame and apply at contact point
 
        call SDTRANS(A,mesha,B,meshb)
        call SDPOINTF(B,pb,meshb)
-       
-       return 
+
+       return
        end
 
        subroutine gearverr(case,A,B,fp,n,verr)
@@ -299,7 +299,7 @@ c and dot multiply with the surface normal vector.
        call SDTRANS(GROUND,vab,case,vab)
        verr = vab(1)*n(1) + vab(2)*n(2) + vab(3)*n(3)
 
-       return 
+       return
        end
 
        subroutine gearaerr(case,A,B,fp,n,aerr)
@@ -360,5 +360,5 @@ c combine the acceleration term plus the cross product.
 
        aerr = vec(1)*n(1) + vec(2)*n(2) + vec(3)*n(3)
 
-       return 
+       return
        end

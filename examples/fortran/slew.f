@@ -6,7 +6,7 @@ c  NQ = # of q's (generalized coordinates)
 c  NU = # of u's (generalized speeds)
 c  NEQ = # of equations to integrate (q's, u's and command rates)
 c  AZCMD, ELCMD = location of command values in system state array
-        
+
         integer NQ,NU,NEQ,AZCMD,ELCMD
         parameter (NQ=12,NU=11,AZCMD=NQ+NU+1,ELCMD=AZCMD+1,NEQ=NQ+NU+2)
 
@@ -23,7 +23,7 @@ c  bodies' inboard joints.
         common /scanner/tscan,scanrt,scan
         common /slewparm/slwstrt,slwstp,azrate,elrate
 
-c  The slew is set up to begin at the camera current position, to slew 
+c  The slew is set up to begin at the camera current position, to slew
 c  for 10s at the indicated rates, after waiting for 1s.
         slwstrt = 1d0
         slwstp  = 11d0
@@ -36,7 +36,7 @@ c  During integration, report any state or constraint errors gt tol.
 c  When the scanner is enabled, it scans at this rate (rad/s).
         scanrt = 1d0
 
-c  We'll start out using the default parameters for the system, as 
+c  We'll start out using the default parameters for the system, as
 c  provided in the System Description File.
         call SDINIT
 
@@ -46,8 +46,8 @@ c==================================================================
 
 c  Set up initial conditions.  Start with everything at 0 (reference
 c  configuration).  We'll fill in the base body orientation coordinates
-c  as though they were 1-2-3 Euler angles, rather than quaternions.  
-c  (Then the reference configuration is 0,0,0.)  Then we can use 
+c  as though they were 1-2-3 Euler angles, rather than quaternions.
+c  (Then the reference configuration is 0,0,0.)  Then we can use
 c  SDANG2ST to convert to quaternions.
 
         t = 0d0
@@ -81,9 +81,9 @@ c  several analyses each beginning at this state.
 c===================================================================
 c  ANALYSIS #2: continue run with scanner locked as a control study.
 c===================================================================
-c After finishing the slew, the camera is supposed to remain still in 
-c inertial space, with its bore sight at AZCMD and ELCMD in the 
-c 'celestial sphere'.  Now as a control, we'll observe the pointing 
+c After finishing the slew, the camera is supposed to remain still in
+c inertial space, with its bore sight at AZCMD and ELCMD in the
+c 'celestial sphere'.  Now as a control, we'll observe the pointing
 c accuracy with the scanner off, continuing the above simulation.
 
         nout = 1000
@@ -93,8 +93,8 @@ c accuracy with the scanner off, continuing the above simulation.
 c===================================================================
 c  ANALYSIS #3: simulate effect of scanner on camera pointing error.
 c===================================================================
-c We will enable the scanner and observe its effect on camera pointing 
-c accuracy.  (Scanner motion is defined in motions() as a sinusoid 
+c We will enable the scanner and observe its effect on camera pointing
+c accuracy.  (Scanner motion is defined in motions() as a sinusoid
 c beginning at tscan.)
         scan = 1
 
@@ -110,7 +110,7 @@ c  Put state back to the end of the first analysis.
 c=================================================================
 c  ANALYSIS #4: repeat #3 but with different location for scanner.
 c=================================================================
-        
+
         write(6,*) 'Changing geometry.'
          camscan(2) = -.2d0
         call SDITJ(SCANNER_ID,camscan)
@@ -162,7 +162,7 @@ c  Supply the tolerance for the prescribed motion constraint.
 c  Integrator requires correct derivatives passed in dy -- evaluate now.
         call deriv(t,y,dy,param,err)
 
-c  Integrate and write out data.  Note that bus orientation is 1-2-3 
+c  Integrate and write out data.  Note that bus orientation is 1-2-3
 c  Euler angles (millirad) rather than Euler parameters.
 
         do 20 i = 1,nout+1
@@ -170,8 +170,8 @@ c  Euler angles (millirad) rather than Euler parameters.
           call SDDC2ANG(dc, ori(1), ori(2), ori(3))
           call pointerr(y(AZCMD),y(ELCMD),cone)
 
-          write(10+n,30) t, ori(1)*1000., ori(2)*1000., ori(3)*1000., 
-     &      y(SDINDX(SCANNER_ID,1)), y(SDINDX(BOOM,1))*1000., 
+          write(10+n,30) t, ori(1)*1000., ori(2)*1000., ori(3)*1000.,
+     &      y(SDINDX(SCANNER_ID,1)), y(SDINDX(BOOM,1))*1000.,
      &      y(SDINDX(BOOM,2))*1000., fire(1), fire(2), fire(3), cone
 
           if (i .le. nout) then
@@ -188,9 +188,9 @@ c  Euler angles (millirad) rather than Euler parameters.
 
 c  deriv
 c
-c  Compute state derivatives.  We'll return with non-zero status if 
-c  a constraint error is larger than a particular tolerance.  The 
-c  tolerance is passed in param(1).  (In this problem, the only 
+c  Compute state derivatives.  We'll return with non-zero status if
+c  a constraint error is larger than a particular tolerance.  The
+c  tolerance is passed in param(1).  (In this problem, the only
 c  constraint is the prescribed motion on the scanner.)
 
         subroutine deriv(time,state,dstate,param,status)
@@ -208,7 +208,7 @@ c  constraint is the prescribed motion on the scanner.)
 
 C  Determine the currently commanded rate for the clock and camera
 C  motors.  This rate is a constant during the slewing maneuver, and
-C  zero otherwise. 
+C  zero otherwise.
 
         if ((time .ge. slwstrt) .and. (time .lt. slwstp)) then
             dstate(AZCMD) = azrate
@@ -264,7 +264,7 @@ c  Apply forces to model boom flexibility.
 c  motions
 c
 c  Prescribe the scanner motion.  If `scan' is zero, set the motion to
-c  0 (i.e., locked).  Otherwise, prescribe it to follow a sinusoidal 
+c  0 (i.e., locked).  Otherwise, prescribe it to follow a sinusoidal
 c  motion with frequency w=scanrt radian per second.
 
         subroutine motions(t,q,u)
@@ -340,7 +340,7 @@ c  The camera controller just uses rate and position error feedback.
         call SDHINGET(CLOCK,1,  k1*azerr + b1*azerrt)
         call SDHINGET(CAMERA,1, k2*elerr + b2*elerrt)
 
-c  Compute base body torques from model of thrusters and their 
+c  Compute base body torques from model of thrusters and their
 c  controller, expressed in base body frame.
 
         do 10 axis = 1,3
@@ -400,11 +400,11 @@ c  of the 'memory' built into the routine.
         thrust = fire(axis)
         end
 
-c To compute pointing accuracy, just reading the gimbal angle errors 
-c is insufficient since it does not take into account base body pointing 
-c error.  If the system is in its reference configuration, the correct 
+c To compute pointing accuracy, just reading the gimbal angle errors
+c is insufficient since it does not take into account base body pointing
+c error.  If the system is in its reference configuration, the correct
 c camera pointing vector v is given by first rotating the camera
-c about the clock z-axis, followed by a rotation about the camera -x axis. 
+c about the clock z-axis, followed by a rotation about the camera -x axis.
 c Expressed in the inertial frame this is:
 c
 c      v = [ -sin(az)*cos(el)   cos(az)*cos(el)   -sin(el) ]

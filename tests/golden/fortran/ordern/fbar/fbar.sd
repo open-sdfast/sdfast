@@ -4,15 +4,15 @@
 #               *------------o                      |______ x
 #                            |                     /
 #               *            | rocker            z/
-#         crank |            |                    
+#         crank |            |
 #               o------------o                * = loop joint
 #                   __|__
-#                  ////// 
+#                  //////
 #
 # Reference configuration is as shown.  Note that system is not assembled.
 # All joints, including the loop joint, are pins.
 #
-# The crank has length 1, the rocker has length 2, and the connecting 
+# The crank has length 1, the rocker has length 2, and the connecting
 # bar and ground baseline each have length 3.  The crank is attached to
 # ground at the origin.
 #

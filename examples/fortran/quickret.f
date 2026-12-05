@@ -6,7 +6,7 @@ c  SD/FAST User's Manual, version B.1.0.  See quickret.sd for a description
 c  of the mechanism.
 c
        program quickret
- 
+
 c Parameters of the quick return model, from the quickret_info file.
        integer NQ,NU,NEQ,NJNT,NC
        parameter(NQ=5,NU=5,NEQ=NQ+NU,NJNT=7,NC=11)
@@ -126,7 +126,7 @@ c verify that the mechanism assembled into the correct branch.
 
 c EXERCISE #2: INVERSE DYNAMICS
 
-c Rotate crank at 20 rad per sec and compute crank torque required 
+c Rotate crank at 20 rad per sec and compute crank torque required
 c to maintain this speed while load is applied to cutter.
 
 c Start with prescribed motion ON at crank.
@@ -149,7 +149,7 @@ c Move theta2 (crank angle) 360 degrees, 10 degrees per step.
 c  do assembly and velocity analysis
            call initconds(t,theta2,rps,y)
 
-c  apply forces and motions and compute resulting derivatives 
+c  apply forces and motions and compute resulting derivatives
            call sduforce(t,y,y(NQ+1))
            call sdumotion(t,y,y(NQ+1))
            call SDDERIV(qdot,udot)
@@ -233,7 +233,7 @@ c rank    - rank of the constraint matrix. if rank < NC, then redundancies
 
 c EXERCISE #3: MECHANICAL ADVANTAGE
 
-c Step crank from 90 deg through 450 deg and compute crank torque required 
+c Step crank from 90 deg through 450 deg and compute crank torque required
 c to resist load applied to cutter.
 
 c start with prescribed motion ON at crank
@@ -256,7 +256,7 @@ c  do assembly and velocity analysis
            t = 0d0
            call initconds(t,theta2,rps,y)
 
-c  now compute derivatives 
+c  now compute derivatives
            call sduforce(t,y,y(NQ+1))
            call sdumotion(t,y,y(NQ+1))
            call SDDERIV(qdot,udot)
@@ -276,7 +276,7 @@ c m.a. = (cutter force) / (crank torque)
 
 c EXERCISE #4: DYNAMIC ANALYSIS
 
-c Start crank at 20 rad per sec and compute time history, using 
+c Start crank at 20 rad per sec and compute time history, using
 c motor torque vs. rpm curve.
 
        write(6,*) ' '
@@ -312,7 +312,7 @@ c  call once with dt=0 just to evaluate derivatives at t=0
 c  simulate for long enough to cover a full cycle
        do 70 i1 = 1,151
 
-c calculate outputs for dynamic analysis 
+c calculate outputs for dynamic analysis
 c theta2 - crank angle
 c theta2d - crank angular velocity
 c theta2dd - crank angular acceleration
@@ -375,8 +375,8 @@ c of one cycle.  `resid' calculates and prints out the values as we go.
 c EXERCISE #6: FIND LIMIT CYCLE INITIAL CONDITIONS
 
 c We will repeat previous study, but this time we will use the
-c SD/FAST root-finder to find the initial crank angular velocity which 
-c will initiate a steady period.  
+c SD/FAST root-finder to find the initial crank angular velocity which
+c will initiate a steady period.
 
        write(6,*) ' '
        write(6,*) 'EXERCISE 6: FIND LIMIT CYCLE INITIAL CONDITIONS'
@@ -452,7 +452,7 @@ c          detect stalled condition
                write(6,*) 'not going around'
                stop
            end if
-           
+
            if (theta2 .lt. 450d0) then
                th = theta2
                thd = theta2d
@@ -468,7 +468,7 @@ c crank angular velocity corresponding to one rev.
        write(6,*) 'terminal velocity:', w, '   delta:', delta
        write(6,*) ' '
        write(71,*) rps,delta
-      
+
        return
        end
 
@@ -482,16 +482,16 @@ c This routine computes and applies the forces acting in the system.
        parameter(TOOL=1,CRANK=2)
        data cutter/0d0,0.025d0,0d0/
 
-c Compute and apply the cutter force. If the tool is moving forward, 
+c Compute and apply the cutter force. If the tool is moving forward,
 c the force is applied.  Otherwise no force is applied.  `cutter'
-c is the location of the point on body TOOL at which the cutter force is 
+c is the location of the point on body TOOL at which the cutter force is
 c to be applied.
 
        fk(1) = 0d0
        if (u(SDINDX(TOOL,1)) .ge. 0d0) fk(1) = -450d0
        call SDPOINTF(TOOL,cutter,fk)
 
-c If the crank motion is not prescribed, we'll use motor torque-rpm 
+c If the crank motion is not prescribed, we'll use motor torque-rpm
 c line and apply a torque to crank.
 
        call SDGETPRES(CRANK,1,presval)
@@ -511,7 +511,7 @@ c line and apply a torque to crank.
 
 c sdumotion
 c
-c If enabled, prescribe crank motion to a constant velocity rps plus an 
+c If enabled, prescribe crank motion to a constant velocity rps plus an
 c initial crank rotation theta2, both passed in common.
 
        subroutine sdumotion(t,q,u)
@@ -538,9 +538,9 @@ c initial crank rotation theta2, both passed in common.
 c  initconds
 c
 c  Set up initial conditions.  Initializes crank angle to passed-in
-c  theta2 (degrees), and crank velocity to passed-in rps (rad/s).  Pass 
-c  in y with an initial guess to control assembled branch and improve 
-c  convergence speed.  On return, y is a fully compatible state vector 
+c  theta2 (degrees), and crank velocity to passed-in rps (rad/s).  Pass
+c  in y with an initial guess to control assembled branch and improve
+c  convergence speed.  On return, y is a fully compatible state vector
 c  unless an error message has been printed out.
 
        subroutine initconds(t,theta2,rps,y)
@@ -558,7 +558,7 @@ c lock the crank angle and rate to the passed-in values
        call SDASSEMBLE (t,y,lock,ctol,500,fcnt,err)
        if( err .ne. 0) write(6,*) 'assembly failed'
 
-       y(NQ+SDINDX(CRANK,1)) = rps 
+       y(NQ+SDINDX(CRANK,1)) = rps
        call SDINITVEL(t,y,lock,ctol,500,fcnt,err)
        if( err .ne. 0) write(6,*) 'velocity analysis failed'
 
