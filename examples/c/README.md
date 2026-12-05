@@ -189,13 +189,12 @@ example lives in `examples/fortran`.
 - `sdfast -lc -ge fbar.sd` also writes the dynamics file, the analysis
   file, the information file, and `sdlib.c`.
 
-On Linux and macOS those names are `fbar_dyn.c`, `fbar_sar.c`, and
-`fbar_info`. On Windows they are `fbar_d.c`, `fbar_s.c`, and `fbar_i`.
-`fbar_defs.h` keeps that name on every platform.
+Those names are `fbar_dyn.c`, `fbar_sar.c`, and `fbar_info` on every
+platform. `fbar_defs.h` keeps that name as well.
 
 ### Build and run
 
-From this directory, on Linux or macOS:
+From this directory:
 
 ```sh
 sdfast -lc -ge fbar.sd
@@ -207,6 +206,5 @@ cc -o fbar fbarc.o fbar_dyn.o fbar_sar.o sdlib.o -lm
 ```
 
 `fbar_defs.h` has to be in this directory, or on the compiler's include
-path, because `fbarc.c` includes it. The program reads no input. On
-Windows, compile `fbar_d.c` and `fbar_s.c` instead. MSVC uses `.obj`
-rather than `.o`.
+path, because `fbarc.c` includes it. The program reads no input. MSVC
+uses `.obj` rather than `.o`.

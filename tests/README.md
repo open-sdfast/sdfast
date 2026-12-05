@@ -13,7 +13,18 @@ ctest --test-dir build --output-on-failure
 
 `SDFAST_WARNINGS_AS_ERRORS` defaults on, so that configure line builds the generator and `sdfast_tests` with `-Werror` or `/WX`. Generated `sdlib` and dynamics files are compiled by the tests and are not under that flag. Pass `-DSDFAST_WARNINGS_AS_ERRORS=OFF` to turn it off.
 
-`-lc` writes `{basename}_defs.h` by default (the default set is `dish`; same name on Windows). `-ge` includes it as well. That header is part of the C golden comparison. It is the only generated header: there is no `sdlib.h`, and `sdlib.c` includes nothing. Size macros in the header use the uppercased `-p` prefix (`SD_NQ`, `SD_NU`). Two models in one program need distinct prefixes. The sphere build test compiles `examples/c/sphere.c`, which includes the generated `sphere_defs.h` and sizes state with `NQ` and `NU` (`SD_NQ` and `SD_NU`). The generated directory is on the include path. It also compiles a small translation unit that includes only that header. Both use the strict C17 warning set. The generated `.c` files are compiled as strict C17 (`-std=c17 -Wall -Wextra -Wpedantic -Werror`, or `cl /std:c17 /W4 /WX`).
+`-lc` writes `{basename}_defs.h` by default (the default set is `dish`;
+the same name on every platform). `-ge` includes it as well. That header
+is part of the C golden comparison. It is the only generated header: there
+is no `sdlib.h`, and `sdlib.c` includes nothing. Size macros in the header
+use the uppercased `-p` prefix (`SD_NQ`, `SD_NU`). Two models in one
+program need distinct prefixes. The sphere build test compiles
+`examples/c/sphere.c`, which includes the generated `sphere_defs.h` and
+sizes state with `NQ` and `NU` (`SD_NQ` and `SD_NU`). The generated
+directory is on the include path. It also compiles a small translation
+unit that includes only that header. Both use the strict C17 warning set.
+The generated `.c` files are compiled as strict C17 (`-std=c17 -Wall
+-Wextra -Wpedantic -Werror`, or `cl /std:c17 /W4 /WX`).
 
 `ctest` runs four tests:
 
@@ -28,7 +39,21 @@ The example-compile test still builds every driver under `examples/`. Sphere is 
 
 ## Golden comparison
 
-Each baseline directory holds the `.sd` that produced it (`fbar.sd`, `pend.sd`, or `humpage.sd`). `sdfast` is run on that copy, not on `examples/`, so a later edit of the examples does not move the baseline. C uses `-lc`. Fortran uses `-lfortran`, the generator's default language. The files it writes (`_dyn`, `_sar`, `_info`, C `{basename}_defs.h`, or the Windows `_d` / `_s` / `_i` names) are compared with `tests/golden/<lang>/<kane|ordern>/<model>/`. The defs header is C only and keeps the `_defs.h` name on Windows. `sdlib` is not stored per model. Across these models the library is byte-identical after timestamp stripping; Kane versus Order(N) differs only by the banner word `Kane's formulation` versus `Order(N) formulation`. One copy per language lives in `tests/golden/lib/` (`sdlib.c`, `sdlib.f`), taken from Kane fbar (`-lc` / `-lfortran` `-ge` on that directory's `fbar.sd`). Every model's generated library is compared to that copy after the banner is folded to `FORMULATION`. Windows `.for` is mapped to `sdlib.f` before the lookup. The generator's suffixes are unchanged.
+Each baseline directory holds the `.sd` that produced it (`fbar.sd`,
+`pend.sd`, or `humpage.sd`). `sdfast` is run on that copy, not on
+`examples/`, so a later edit of the examples does not move the baseline.
+C uses `-lc`. Fortran uses `-lfortran`, the generator's default language.
+The files it writes (`{basename}_dyn`, `{basename}_sar`, `{basename}_info`,
+`sdlib`, and for C `{basename}_defs.h`) use those names on every platform
+and are compared with `tests/golden/<lang>/<kane|ordern>/<model>/`. The
+defs header is C only. `sdlib` is not stored per model. Across these
+models the library is byte-identical after timestamp stripping; Kane
+versus Order(N) differs only by the banner word `Kane's formulation`
+versus `Order(N) formulation`. One copy per language lives in
+`tests/golden/lib/` (`sdlib.c`, `sdlib.f`), taken from Kane fbar (`-lc` /
+`-lfortran` `-ge` on that directory's `fbar.sd`). Every model's generated
+library is compared to that copy after the banner is folded to
+`FORMULATION`.
 
 Models: Kane pend, fbar, and humpage, plus Order(N) fbar. The fbar numeric reference is `tests/golden/numeric/fbar_c_stdout.txt`.
 

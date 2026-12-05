@@ -17,11 +17,7 @@
 struct language FORTRAN_language = {
         0,
         "FORTRAN",
-#ifdef _WIN32
-        ".for",
-#else
         ".f",
-#endif
         1, 72, 2, -1,
         "(", ",", ")", "*", "      ", "", "     & ", "",
         "C ", 2, "\n", "C", "= ",

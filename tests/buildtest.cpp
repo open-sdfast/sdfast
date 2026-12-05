@@ -519,8 +519,8 @@ int test_sdfast_example(const test_program& t,
       if (compile_generated_c(cc, build_dir.string(), {dyn, sar, sdlib}) !=
           EXIT_SUCCESS)
         return EXIT_FAILURE;
-      /* Object names follow the generated source names, so Windows
-       * sphere_d.c links as sphere_d.o rather than sphere_dyn.o. */
+      /* Object names follow the generated source names. MSVC writes
+       * .obj; gcc and clang, including MinGW, write .o. */
       args = {"-o", base, "sphere.o",
               generated_object(cc, dyn),
               generated_object(cc, sar),
