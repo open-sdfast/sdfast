@@ -20,6 +20,11 @@
 
 options_t sdfast_opt;
 
+/* 1 when this run named the header (-gh, -g with an h, or -fh).
+ * The default dish set also requests a header, and that stays quiet
+ * for languages that do not write one. */
+static int genhdr_explicit;
+
 /* These are the default settings for all the options which have
  * simple defaults.
  */
@@ -28,7 +33,7 @@ options_t sdfast_optdef = {
     /*precision*/       OPT_DOUBLE,
     /*verbose*/         0,
     /*breakup*/         0,
-    /*language*/        &FORTRAN_language,
+    /*language*/        &ANSIC_language,
     /*prefix*/          "sd",
     /*infile*/          OPT_STRDEFAULT, /* ask user */
     /*basename*/        OPT_STRDEFAULT, /* extract from infile */
@@ -61,7 +66,7 @@ usage: %s [-sdknvb] [-l language] [-p prefix] [-g dishle] [infile [basename]]\n\
     );
 
     fprintf(stderr, "\
-       -l  Specify output language: fortran, c\n\
+       -l  Output language: c (default), fortran, or c++\n\
        -p  Specify prefix to be used for all generated external symbol names\n\
        -g  Letters to generate: d dyn, i info, s sar, l lib, h header,\n\
            e everything (default: dish)\n\
@@ -109,6 +114,7 @@ void parse_cmdline(int argc,
     sdfast_opt.libname     =        OPT_STRDEFAULT;
     sdfast_opt.progname    =    argv[0];
     sdfast_opt.hdrname     =        OPT_STRDEFAULT;
+    genhdr_explicit        =        0;
 
     while (--argc) {
 
@@ -158,7 +164,9 @@ void parse_cmdline(int argc,
                           --argc;
                           namep = *++argv;
                       } else {
-                          fprintf(stderr, "Language expected after -c\n");
+                          fprintf(stderr,
+                              "Language expected after -l: "
+                              "c, fortran, or c++\n");
                           usage();
                       }
                     }
@@ -169,7 +177,9 @@ void parse_cmdline(int argc,
                     else if (!strcmp_ci("cpp", namep) || !strcmp_ci("c++", namep))
                         sdfast_opt.lang = &Cpp_language;
                     else {
-                        fprintf(stderr, "Bad language specified\n");
+                        fprintf(stderr,
+                            "Bad language specified: "
+                            "c, fortran, or c++\n");
                         usage();
                     }
                     goto nextArg;
@@ -200,6 +210,7 @@ void parse_cmdline(int argc,
                     sdfast_opt.gensar  = 0;
                     sdfast_opt.genlib  = 0;
                     sdfast_opt.genhdr  = 0;
+                    genhdr_explicit    = 0;
                     if (arg[1])
                         namep = arg + 1;
                     else {
@@ -220,7 +231,9 @@ void parse_cmdline(int argc,
                         case 'l': case 'L':
                             sdfast_opt.genlib  = 1; break;
                         case 'h': case 'H':
-                            sdfast_opt.genhdr  = 1; break;
+                            sdfast_opt.genhdr  = 1;
+                            genhdr_explicit    = 1;
+                            break;
                         case 'e': case 'E':
                             sdfast_opt.gendyn = sdfast_opt.geninfo = 
                             sdfast_opt.gensar = sdfast_opt.genlib =
@@ -308,6 +321,7 @@ void parse_cmdline(int argc,
                     case 'h': case 'H':
                         /* Secret filename override. Also turns the header on. */
                         sdfast_opt.genhdr = 1;
+                        genhdr_explicit = 1;
                         if (arg[2])
                             sdfast_opt.hdrname = arg + 2;
                         else {
@@ -447,6 +461,22 @@ GET_INPUTS(SystemInfo_t *sys)
     if (!(sdfast_opt.gendyn || sdfast_opt.geninfo 
           || sdfast_opt.gensar || sdfast_opt.genlib || sdfast_opt.genhdr))
         fprintf(stderr, "Warning: no output files will be generated\n");
+
+    /* h in the default dish set is quiet. An explicit h on Fortran, C++,
+     * or any other language without a model header is reported. h with
+     * no other output is an error, because nothing would be written. */
+    if (genhdr_explicit && sdfast_opt.genhdr &&
+        !(Lang->flags & LANG_MODEL_HEADER)) {
+        if (!(sdfast_opt.gendyn || sdfast_opt.geninfo ||
+              sdfast_opt.gensar || sdfast_opt.genlib)) {
+            fprintf(stderr,
+                "Error: no output files will be generated. "
+                "The header is written only for C.\n");
+            exit(1);
+        }
+        fprintf(stderr,
+            "Warning: the header is written only for C and was skipped.\n");
+    }
 
     /* Generate the output file names if needed.  
      */

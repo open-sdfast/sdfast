@@ -55,9 +55,15 @@ inline bool compiler_is_msvc(const std::string& compiler) {
 int run_program(const std::string& executable,
                 const std::vector<std::string>& args,
                 const std::string& workdir = "",
-                const std::string& stdout_path = "");
+                const std::string& stdout_path = "",
+                const std::string& stderr_path = "",
+                bool log_errors = true);
 
 int build_test();
+
+// Command-line errors: unknown -l, a bare -l, and a header request
+// for a language that does not write one.
+int option_test();
 
 // Object file for a generated source. MSVC writes .obj; gcc and clang,
 // including MinGW, write .o. The stem is the source stem.

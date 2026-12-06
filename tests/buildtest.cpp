@@ -11,7 +11,9 @@
 int run_program(const std::string& executable,
                 const std::vector<std::string>& args,
                 const std::string& workdir,
-                const std::string& stdout_path) {
+                const std::string& stdout_path,
+                const std::string& stderr_path,
+                bool log_errors) {
   std::ostringstream cmd_stream;
   cmd_stream << "\"" << executable << "\"";
 
@@ -24,31 +26,50 @@ int run_program(const std::string& executable,
   PROCESS_INFORMATION pi{};
   si.cb = sizeof(si);
 
+  SECURITY_ATTRIBUTES sa{};
+  sa.nLength = sizeof(sa);
+  sa.bInheritHandle = TRUE;
+
   HANDLE hOut = INVALID_HANDLE_VALUE;
+  HANDLE hErr = INVALID_HANDLE_VALUE;
   if (!stdout_path.empty()) {
-    SECURITY_ATTRIBUTES sa{};
-    sa.nLength = sizeof(sa);
-    sa.bInheritHandle = TRUE;
     hOut = CreateFileA(stdout_path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa,
                        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hOut == INVALID_HANDLE_VALUE) {
       std::cerr << "[ERROR] cannot open stdout file " << stdout_path << "\n";
       return EXIT_FAILURE;
     }
+  }
+  if (!stderr_path.empty()) {
+    hErr = CreateFileA(stderr_path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa,
+                       CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hErr == INVALID_HANDLE_VALUE) {
+      std::cerr << "[ERROR] cannot open stderr file " << stderr_path << "\n";
+      if (hOut != INVALID_HANDLE_VALUE)
+        CloseHandle(hOut);
+      return EXIT_FAILURE;
+    }
+  }
+  if (hOut != INVALID_HANDLE_VALUE || hErr != INVALID_HANDLE_VALUE) {
     si.dwFlags |= STARTF_USESTDHANDLES;
     si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
-    si.hStdOutput = hOut;
-    si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+    si.hStdOutput =
+        hOut != INVALID_HANDLE_VALUE ? hOut : GetStdHandle(STD_OUTPUT_HANDLE);
+    si.hStdError =
+        hErr != INVALID_HANDLE_VALUE ? hErr : GetStdHandle(STD_ERROR_HANDLE);
   }
 
   std::vector<char> buffer(cmd.begin(), cmd.end());
   buffer.push_back('\0');
 
   BOOL success = CreateProcessA(
-      nullptr, buffer.data(), nullptr, nullptr, hOut != INVALID_HANDLE_VALUE,
-      0, nullptr, workdir.empty() ? nullptr : workdir.c_str(), &si, &pi);
+      nullptr, buffer.data(), nullptr, nullptr,
+      hOut != INVALID_HANDLE_VALUE || hErr != INVALID_HANDLE_VALUE, 0, nullptr,
+      workdir.empty() ? nullptr : workdir.c_str(), &si, &pi);
   if (hOut != INVALID_HANDLE_VALUE)
     CloseHandle(hOut);
+  if (hErr != INVALID_HANDLE_VALUE)
+    CloseHandle(hErr);
 
   if (!success) {
     DWORD err = GetLastError();
@@ -75,6 +96,10 @@ int run_program(const std::string& executable,
   CloseHandle(pi.hProcess);
   CloseHandle(pi.hThread);
 
+  if (log_errors && exit_code != 0) {
+    std::cerr << "[ERROR] command exited with code " << exit_code << ":\n"
+              << cmd << "\n";
+  }
   return static_cast<int>(exit_code);
 }
 
@@ -88,7 +113,9 @@ int run_program(const std::string& executable,
 int run_program(const std::string& executable,
                 const std::vector<std::string>& args,
                 const std::string& workdir,
-                const std::string& stdout_path) {
+                const std::string& stdout_path,
+                const std::string& stderr_path,
+                bool log_errors) {
 
   // Build full command string (for logging)
   std::ostringstream cmd_stream;
@@ -131,6 +158,18 @@ int run_program(const std::string& executable,
       }
       close(fd);
     }
+    if (!stderr_path.empty()) {
+      int fd = open(stderr_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+      if (fd < 0) {
+        perror(stderr_path.c_str());
+        _exit(EXIT_FAILURE);
+      }
+      if (dup2(fd, STDERR_FILENO) < 0) {
+        perror("dup2");
+        _exit(EXIT_FAILURE);
+      }
+      close(fd);
+    }
 
     if (!workdir.empty()) {
       if (chdir(workdir.c_str()) != 0) {
@@ -156,7 +195,7 @@ int run_program(const std::string& executable,
 
   if (WIFEXITED(status)) {
     int exit_code = WEXITSTATUS(status);
-    if (exit_code != 0) {
+    if (log_errors && exit_code != 0) {
       std::cerr << "[ERROR] command exited with code " << exit_code << ":\n"
                 << full_cmd << "\n";
     }
@@ -296,6 +335,97 @@ bool expect_eq(const std::string& what, int got, int want) {
 }
 
 }  // namespace
+
+int option_test() {
+  const std::filesystem::path sdfast = SDFAST_BIN_PATH;
+  const std::filesystem::path sd =
+      std::filesystem::path(SDFAST_SOURCE_DIR) / "examples" / "c" / "fbar.sd";
+  const std::filesystem::path work = "generated/options";
+  std::filesystem::create_directories(work);
+  const std::filesystem::path err = std::filesystem::absolute(work / "err.txt");
+
+  auto read_err = [&]() {
+    std::ifstream in(err, std::ios::binary);
+    std::ostringstream buf;
+    buf << in.rdbuf();
+    return buf.str();
+  };
+  auto run = [&](const std::vector<std::string>& args) {
+    std::filesystem::remove(err);
+    return run_program(sdfast.string(), args, work.string(), "", err.string(),
+                       false);
+  };
+  int rc = 0;
+  auto fail = [&](const char* msg) {
+    std::cerr << "[FAIL] options: " << msg << "\n" << read_err();
+    rc = 1;
+  };
+
+  if (run({"-l"}) == 0 || read_err().find("after -l") == std::string::npos ||
+      read_err().find("c++") == std::string::npos)
+    fail("bare -l");
+
+  if (run({"-lpascal"}) == 0 ||
+      read_err().find("Bad language specified") == std::string::npos ||
+      read_err().find("fortran") == std::string::npos)
+    fail("unknown language");
+
+  for (const char* name :
+       {"fbar_defs.h", "fbar_dyn.f", "fbar_dyn.c", "fbar_dyn.cpp", "fbar_info",
+        "fbar_sar.f", "fbar_sar.c"})
+    std::filesystem::remove(work / name);
+
+  if (run({"-lfortran", "-gh", sd.string(), "fbar"}) == 0 ||
+      read_err().find("only for C") == std::string::npos ||
+      std::filesystem::exists(work / "fbar_defs.h") ||
+      std::filesystem::exists(work / "fbar_dyn.f"))
+    fail("fortran -gh");
+
+  if (run({"-lcpp", "-gh", sd.string(), "fbar"}) == 0 ||
+      read_err().find("only for C") == std::string::npos ||
+      std::filesystem::exists(work / "fbar_dyn.cpp"))
+    fail("c++ -gh");
+
+  if (run({"-lfortran", "-gdh", sd.string(), "fbar"}) != 0 ||
+      read_err().find("was skipped") == std::string::npos ||
+      !std::filesystem::exists(work / "fbar_dyn.f") ||
+      std::filesystem::exists(work / "fbar_defs.h"))
+    fail("fortran -gdh");
+
+  /* -ge turns the header on without the letter h. That stays quiet. */
+  if (run({"-lfortran", "-ge", sd.string(), "fbar"}) != 0 ||
+      read_err().find("header") != std::string::npos ||
+      !std::filesystem::exists(work / "fbar_dyn.f") ||
+      std::filesystem::exists(work / "fbar_defs.h"))
+    fail("fortran -ge");
+
+  for (const char* name :
+       {"fbar_dyn.f", "fbar_sar.f", "fbar_info", "fbar_defs.h"})
+    std::filesystem::remove(work / name);
+  if (run({"-lfortran", sd.string(), "fbar"}) != 0 ||
+      read_err().find("header") != std::string::npos ||
+      !std::filesystem::exists(work / "fbar_dyn.f") ||
+      std::filesystem::exists(work / "fbar_defs.h"))
+    fail("fortran default");
+
+  std::filesystem::remove(work / "fbar_dyn.c");
+  std::filesystem::remove(work / "fbar_defs.h");
+  if (run({sd.string(), "fbar"}) != 0 ||
+      read_err().find("header") != std::string::npos ||
+      !std::filesystem::exists(work / "fbar_dyn.c") ||
+      !std::filesystem::exists(work / "fbar_defs.h"))
+    fail("default C");
+
+  std::filesystem::remove(work / "fbar_defs.h");
+  if (run({"-lc", "-gh", sd.string(), "fbar"}) != 0 ||
+      read_err().find("only for C") != std::string::npos ||
+      !std::filesystem::exists(work / "fbar_defs.h"))
+    fail("C -gh");
+
+  if (rc == 0)
+    std::cout << "[PASS] options\n";
+  return rc;
+}
 
 int check_model_defs(const std::filesystem::path& defs,
                      const std::filesystem::path& info,
