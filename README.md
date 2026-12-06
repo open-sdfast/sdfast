@@ -64,7 +64,8 @@ numbered from the dynamics name (`model_dyn01.c`, and so on).
 `-l` selects the output language. `c` is the default. `fortran` and
 `c++` are the other languages. `ansic`, `f`, and `cpp` are accepted
 spellings of those three. A bare `-l`, or a name sdfast does not know,
-is an error and the message lists `c`, `fortran`, and `c++`.
+is an error and the message lists `c`, `fortran`, and `c++` (C++ does
+not work yet though the C files will compile as C++.)
 
 `-p` sets the prefix on generated symbols. The default is `sd`, so the
 size macros are `SD_NQ`, `SD_NU`, and the rest. Two models in one
