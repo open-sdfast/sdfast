@@ -9,9 +9,9 @@ at Symbolic Dynamics in the 1990s, sold by PTC through 2025, and
 released under the Apache License 2.0 in 2026. Questions and problems
 belong in GitHub Discussions and Issues.
 
-The manuals in `doc/` predate the behavior described here: the default
-language, the generated names, and the model header. This file matches
-the program as it runs now.
+These instructions apply to SD/FAST 2.2. The manuals in `doc/` predate
+the behavior described here: the default language, the generated names,
+and the model header. This file matches the program as it runs now.
 
 ## Build
 

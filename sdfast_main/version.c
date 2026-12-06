@@ -12,4 +12,4 @@
  * limitations under the License.
  */
 
-char VersionNumber[] = "2.1";
+char VersionNumber[] = "2.2";
