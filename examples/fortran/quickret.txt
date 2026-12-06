@@ -44,12 +44,12 @@ This example is composed of three files:
 To generate, compile and link this example into an executable `quickret',
 execute the following commands (on Unix workstations):
 
-   1. sdfast -ge quickret.sd
+   1. sdfast -lfortran -ge quickret.sd
 
       The -ge flag says `generate everything', so you get:
            quickret_info quickret_dyn.f quickret_sar.f sdlib.f
 
-   2. sdfast -gl -psd2
+   2. sdfast -lfortran -gl -psd2
 
       The -gl flag says `generate library only'.  -psd2 says make all the
       generated routines begin with prefix `sd2' instead of the default

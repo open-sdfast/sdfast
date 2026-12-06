@@ -1,62 +1,113 @@
 # sdfast
-SD/FAST open source code
 
-## WORK IN PROGRESS
+SD/FAST is a symbolic multibody dynamics program. It reads a system
+description and writes the equations of motion as source code you
+compile and link with your own driver.
 
-SD/FAST is a symbolic multibody dynamics code developed by Dan Rosenthal, Michael Hollars,
-and Michael Sherman (Sherm) at Symbolic Dynamics Inc. in the 1990s. 
+It was written by Dan Rosenthal, Michael Hollars, and Michael Sherman
+at Symbolic Dynamics in the 1990s, sold by PTC through 2025, and
+released under the Apache License 2.0 in 2026. Questions and problems
+belong in GitHub Discussions and Issues.
 
-SD/FAST was acquired by PTC (formerly Parametric Technology Corp.) and sold by PTC until 2025. 
-PTC has generously contributed it to open source in 2026, in exchange for Sherm's promise to
-create the open source organization on GitHub and get the code working again with no need for
-security keys or paying money! The license is Apache 2.0 which is the most permissive
-(non-viral) open source license (even better than BSD or MIT in some ways).
+The manuals in `doc/` predate the behavior described here: the default
+language, the generated names, and the model header. This file matches
+the program as it runs now.
 
-Please use the GitHub Discussion feature for questions, or file Issues if you have requests or
-find problems. Pull requests would be greatly appreciated if you fix problems or want to make
-updates.
+## Build
 
-### Build
+CMake 3.21 or newer and a C17 compiler:
 
-CMake 3.21 or newer and a C17 compiler. See `tests/README.md` for the configure, build, and test commands. If you do not pass `-DCMAKE_BUILD_TYPE`, single-config generators use `RelWithDebInfo`. A local build treats generator and test-harness warnings as errors (`SDFAST_WARNINGS_AS_ERRORS` defaults on). Pass `-DSDFAST_WARNINGS_AS_ERRORS=OFF` to disable that. Generated sources are not under that flag.
+```
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
 
-### Generated C
+If you omit `-DCMAKE_BUILD_TYPE`, single-config generators (Makefiles,
+Ninja, MinGW) use `RelWithDebInfo`. Generator and test-harness warnings
+are errors unless you pass `-DSDFAST_WARNINGS_AS_ERRORS=OFF`. Generated
+sources are not under that flag. `tests/README.md` describes the tests.
 
-`-lc` writes ANSI C. The default generation set is `dish`: dynamics
-(`{basename}_dyn.c`), information (`{basename}_info`), analysis
-(`{basename}_sar.c`), and one user header, `{basename}_defs.h`. Fortran
-uses the same stems with `.f` (`{basename}_dyn.f`, `{basename}_sar.f`,
-`{basename}_info`, `{prefix}lib.f`). Those names are the same on every
-platform. The header is emitted only for ANSI C. The dynamics file, the
-analysis file, and any `-b` auxiliary files include it. `{prefix}lib.c`
-does not include a header, and no `{prefix}lib.h` is written.
+## Usage
 
-`{basename}_defs.h` declares the public dynamics and analysis routines, the user routines this model calls, and every public library routine (integrator, root finder, LU/QR helpers, and the rest), with the `-p` prefix and the selected precision. It also `#define`s the model sizes as integer constant expressions (`SD_NQ`, `SD_NU`, `SD_NBOD`, `SD_NC`, `SD_NUSERC`, `SD_NPRESC`, and the other counts reported by the information file and `sdgtopo`). The macro prefix is the uppercased `-p` prefix, so `-p xx` produces `XX_NQ`. Two models in one program need distinct `-p` prefixes.
+```
+sdfast [options] [infile [basename]]
+```
 
-`SD_NU` is the number of rate coordinates (the information file's `nu` line). User constraints are `SD_NUSERC` (the `nuserc` line). `-s` prototypes use `float`; the default precision uses `double`.
+`infile` is the system description (`.sd`). `basename` is the stem of
+the generated names. When you omit it, sdfast uses the input file's
+stem. With no language option the output is C:
 
-### Note from Sherm 20261114
+```
+sdfast model.sd
+```
 
-Version 2.1 is now available. The main update is that both the source code and 
-generated code compile without warnings in C17. A header file is generated and is now
-required. If your basename is foo (typically because you started with foo.sd)
-then the header file is foo_defs.h. All the generated files include it and
-your driver program should also include it. Macros for all the various system
-size constants are in the header along with function prototypes.
+That writes `model_dyn.c`, `model_sar.c`, `model_info`, and
+`model_defs.h`. Fortran is selected explicitly:
 
-### Note from Sherm 20260412
+```
+sdfast -lfortran model.sd
+```
 
-Thanks to @esba1ley for adding Mac support and @DonyDominic for a first crack at CI.
+## Options
 
-### Note from Sherm 20260119
+`-s` and `-d` select single or double precision. Double is the default.
 
-Version 2.0 of open SD/FAST is posted now and still has a lot of ancient cruft. I added
-a CMakeLists.txt to get the code to build, and successfully built it on Linux and
-Windows. The old examples and a pdf of the manual are there,
-unchanged from circa 1998.
+`-k` and `-n` select Kane's formulation or Order(N). Kane's is the
+default.
 
-Other than removing the security code and a few minor formatting fixups, this is SD/FAST
-B.2.9 from 1998 which is what PTC has been selling for the last 20+ years.
+`-v` prints a roadmap and statistics. `-vv` also echoes the input file.
 
-Please let me know what problems you run into. I think there may be some modernizing
-needed of the generated code, at least to avoid warnings from modern C compilers.
+`-b` splits the dynamics file into smaller files. Those extra files are
+numbered from the dynamics name (`model_dyn01.c`, and so on).
+
+`-l` selects the output language. `c` is the default. `fortran` and
+`c++` are the other languages. `ansic`, `f`, and `cpp` are accepted
+spellings of those three. A bare `-l`, or a name sdfast does not know,
+is an error and the message lists `c`, `fortran`, and `c++`.
+
+`-p` sets the prefix on generated symbols. The default is `sd`, so the
+library file is `sdlib.c` and the size macros are `SD_NQ`, `SD_NU`, and
+the rest. Two models in one program need two prefixes.
+
+`-g` chooses which files to write. The letters are `d` dynamics, `i`
+information, `s` analysis, `l` library, `h` header, and `e` everything
+(`d`, `i`, `s`, `l`, and `h`). There is no separate `-e` switch. The
+default, when you do not pass `-g`, is `dish`: dynamics, information,
+analysis, and the header. The header is written only for C. A Fortran
+or C++ run that does not mention `h` stays quiet and simply omits it.
+If the `-g` letters include `h`, sdfast warns that the header was
+skipped. If `h` is the only file requested, that is an error and
+nothing is written.
+
+The generated names are the same on every platform:
+
+- C: `{basename}_dyn.c`, `{basename}_sar.c`, `{basename}_info`,
+  `{basename}_defs.h`, and `{prefix}lib.c` when the library is
+  requested
+- Fortran: the same stems with `.f` (`{basename}_dyn.f`,
+  `{basename}_sar.f`, `{prefix}lib.f`) and no header
+- C++: `{basename}_dyn.cpp`, `{basename}_sar.cpp`, `{prefix}lib.cpp`,
+  and no header
+
+`{basename}_defs.h` declares the dynamics and analysis routines, the
+user routines this model calls, and the public library routines. It
+`#define`s the model sizes (`SD_NQ`, `SD_NU`, `SD_NBOD`, `SD_NC`,
+`SD_NUSERC`, `SD_NPRESC`, and the other counts from the information
+file). `-s` uses `float`; the default uses `double`. The dynamics file,
+the analysis file, and any `-b` pieces include the header. The library
+file does not, and there is no `{prefix}lib.h`.
+
+An input file may say `language = c`, `language = fortran`, or
+`language = c++` before any body. A `-l` option overrides that, and
+sdfast prints a warning. With neither, the language is C.
+
+## Examples and tests
+
+`examples/c` has the C sphere and four-bar drivers. `examples/fortran`
+is the Fortran tutorial set; its notes pass `-lfortran`.
+`examples/cpp` is a C++ pendulum driver. `tests/README.md` describes
+the regression tests.
+
+Object files are `.obj` with MSVC and `.o` with gcc and clang,
+including MinGW.
