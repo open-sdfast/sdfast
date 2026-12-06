@@ -28,13 +28,6 @@ Ninja, MinGW) use `RelWithDebInfo`. Generator and test-harness warnings
 are errors unless you pass `-DSDFAST_WARNINGS_AS_ERRORS=OFF`. Generated
 sources are not under that flag. `tests/README.md` describes the tests.
 
-To build a model, compile your driver with the generated model files
-and the numeric library, then link them. Generate that library once
-per language and precision with `-gl`. `-ge` includes it; the default
-`dish` set does not. The default prefix writes `sdlib.c` for C and
-`sdlib.f` for Fortran. MSVC compiles it to `sdlib.obj`; gcc and clang,
-including MinGW, compile it to `sdlib.o`.
-
 ## Usage
 
 ```
@@ -74,17 +67,20 @@ spellings of those three. A bare `-l`, or a name sdfast does not know,
 is an error and the message lists `c`, `fortran`, and `c++`.
 
 `-p` sets the prefix on generated symbols. The default is `sd`, so the
-library file is `sdlib.c` and the size macros are `SD_NQ`, `SD_NU`, and
-the rest. Two models in one program need two prefixes.
+size macros are `SD_NQ`, `SD_NU`, and the rest. Two models in one
+program need two prefixes.
 
 `-g` chooses which files to write. The letters are `d` dynamics, `i`
 information, `s` analysis, `l` library, `h` header, and `e` everything
 (`d`, `i`, `s`, `l`, and `h`). There is no separate `-e` switch. The
 default, when you do not pass `-g`, is `dish`: dynamics, information,
-analysis, and the header. The header is written only for C. A Fortran
-or C++ run that does not mention `h` stays quiet and simply omits it.
-If the `-g` letters include `h`, sdfast warns that the header was
-skipped. If `h` is the only file requested, that is an error and
+analysis, and the header. `l` is not in that set. `-gl` writes only the
+numeric library, and `-ge` includes it. Generate `sdlib.c` (C) or
+`sdlib.f` (Fortran) once per language and precision, and link that
+object with the model files. The header is written only for C. A
+Fortran or C++ run that does not mention `h` stays quiet and simply
+omits it. If the `-g` letters include `h`, sdfast warns that the header
+was skipped. If `h` is the only file requested, that is an error and
 nothing is written.
 
 The generated names are the same on every platform:
