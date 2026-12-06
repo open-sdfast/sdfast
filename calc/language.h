@@ -145,7 +145,7 @@ struct language {
 };
 
 extern struct language *Lang, FORTRAN_language, ADSIM_language,
-  ADSIM_language_decl, KRC_language, ANSIC_language, Cpp_language,
+  ADSIM_language_decl, ANSIC_language, Cpp_language,
   Pascal_language, Ada_language, Text_language;
 
 #define first_language &Ada_language        /* head of linked list */
