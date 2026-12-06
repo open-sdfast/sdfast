@@ -6,8 +6,8 @@ compile and link with your own driver.
 
 It was written by Dan Rosenthal, Michael Hollars, and Michael Sherman
 at Symbolic Dynamics in the 1990s, sold by PTC through 2025, and
-released under the Apache License 2.0 in 2026. Questions and problems
-belong in GitHub Discussions and Issues.
+released to open source under the Apache License 2.0 in 2026. Please
+ask questions or report problems via GitHub Discussions and Issues.
 
 These instructions apply to SD/FAST 2.2. The manuals in `doc/` predate
 the behavior described here: the default language, the generated names,
