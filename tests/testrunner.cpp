@@ -30,7 +30,8 @@ void force_c_locale() {
 
 void usage() {
   std::cerr
-      << "usage: sdfast_tests [selfcheck|golden|numeric|build|update|all]\n"
+      << "usage: sdfast_tests "
+         "[selfcheck|golden|numeric|build|options|update|all]\n"
       << "       sdfast_tests compare <actual> <golden>\n"
       << "update rewrites tests/golden (also set SDFAST_UPDATE_GOLDEN=1).\n";
 }
@@ -58,6 +59,8 @@ int main(int argc, char** argv) {
     return numeric_test(update);
   if (cmd == "build")
     return build_test();
+  if (cmd == "options")
+    return option_test();
   if (cmd == "update") {
     int rc = comparator_self_check();
     rc |= golden_test(true);
@@ -69,6 +72,7 @@ int main(int argc, char** argv) {
     rc |= golden_test(update);
     rc |= numeric_test(update);
     rc |= build_test();
+    rc |= option_test();
     return rc == 0 ? 0 : 1;
   }
   usage();

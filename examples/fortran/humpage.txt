@@ -20,7 +20,7 @@ This example is composed of three files:
 To generate, compile and link this example into an executable `humpage',
 execute the following commands (on Unix workstations):
 
-   1. sdfast -ge humpage.sd
+   1. sdfast -lfortran -ge humpage.sd
 
       The -ge flag says `generate everything', so you get:
            humpage_info humpage_dyn.f humpage_sar.f sdlib.f

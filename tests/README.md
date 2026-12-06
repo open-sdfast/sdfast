@@ -26,7 +26,7 @@ unit that includes only that header. Both use the strict C17 warning set.
 The generated `.c` files are compiled as strict C17 (`-std=c17 -Wall
 -Wextra -Wpedantic -Werror`, or `cl /std:c17 /W4 /WX`).
 
-`ctest` runs four tests:
+`ctest` runs five tests:
 
 | Test | What it checks |
 | --- | --- |
@@ -34,6 +34,7 @@ The generated `.c` files are compiled as strict C17 (`-std=c17 -Wall
 | `sdfast_golden` | C (`-lc`) and Fortran (`-lfortran`) for pend, fbar, and humpage, plus Order(N) fbar |
 | `sdfast_numeric` | Build and run fbar, C and Fortran, and compare the trajectory |
 | `sdfast_build` | The older compile-the-examples driver |
+| `sdfast_options` | Language and header messages (`-l`, `-gh`, the C default) |
 
 The example-compile test still builds every driver under `examples/`. Sphere is not executed: its driver reads stdin. The golden and numeric tests do not read those `.sd` files.
 
@@ -42,7 +43,8 @@ The example-compile test still builds every driver under `examples/`. Sphere is 
 Each baseline directory holds the `.sd` that produced it (`fbar.sd`,
 `pend.sd`, or `humpage.sd`). `sdfast` is run on that copy, not on
 `examples/`, so a later edit of the examples does not move the baseline.
-C uses `-lc`. Fortran uses `-lfortran`, the generator's default language.
+C is the generator's default language. The harness still passes `-lc` and
+`-lfortran` explicitly.
 The files it writes (`{basename}_dyn`, `{basename}_sar`, `{basename}_info`,
 `sdlib`, and for C `{basename}_defs.h`) use those names on every platform
 and are compared with `tests/golden/<lang>/<kane|ordern>/<model>/`. The

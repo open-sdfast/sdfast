@@ -26,12 +26,12 @@ To generate, compile and link this example into four executable programs
 `orbit', `orbitrzv', `orbitatt', and `orbitc' execute the following
 commands (on Unix workstations):
 
-   1. sdfast -ge orbit.sd
+   1. sdfast -lfortran -ge orbit.sd
 
       The -ge flag says `generate everything', so you get:
            orbit_info orbit_dyn.f orbit_sar.f sdlib.f
 
-   2. sdfast orbitc.sd
+   2. sdfast -lfortran orbitc.sd
 
       This generates: orbitc_info, orbitc_dyn.f, and orbitc_sar.f
 

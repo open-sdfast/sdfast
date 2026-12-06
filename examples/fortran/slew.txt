@@ -44,7 +44,7 @@ This example is composed of three files:
 To generate, compile and link this example into an executable `slew',
 execute the following commands (on Unix workstations):
 
-   1. sdfast -ge slew.sd
+   1. sdfast -lfortran -ge slew.sd
 
       The -ge flag says `generate everything', so you get:
            slew_info slew_dyn.f slew_sar.f sdlib.f

@@ -62,7 +62,7 @@ int run_sdfast(const std::filesystem::path& bin, const std::string& lang,
                bool order_n, const std::filesystem::path& sd,
                const std::string& base, const std::filesystem::path& workdir) {
   std::vector<std::string> args;
-  // -lc is explicit. -lfortran is the generator's default language.
+  // C is the generator's default language. Both flags are still explicit.
   if (lang == "c")
     args.push_back("-lc");
   else if (lang == "fortran")

@@ -27,6 +27,7 @@ add_test(NAME sdfast_numeric COMMAND sdfast_tests numeric)
 # The build test compiles examples/c/sphere.c against the generated
 # sphere_defs.h. buildtest.cpp adds that output directory to the include path.
 add_test(NAME sdfast_build COMMAND sdfast_tests build)
+add_test(NAME sdfast_options COMMAND sdfast_tests options)
 
 # Rerun sdfast on the .sd files stored under tests/golden and rewrite
 # the outputs. The shared library golden is rewritten once, from Kane
