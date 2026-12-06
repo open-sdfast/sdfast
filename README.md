@@ -4,11 +4,6 @@ SD/FAST is a symbolic multibody dynamics program. It reads a system
 description and writes the equations of motion as source code you
 compile and link with your own driver.
 
-Link the numeric library with those model files. Generate it once per
-language and precision with `-gl`. `-ge` includes it; the default
-`dish` set does not. The default prefix writes `sdlib.c` for C and
-`sdlib.f` for Fortran.
-
 It was written by Dan Rosenthal, Michael Hollars, and Michael Sherman
 at Symbolic Dynamics in the 1990s, sold by PTC through 2025, and
 released under the Apache License 2.0 in 2026. Questions and problems
@@ -32,6 +27,13 @@ If you omit `-DCMAKE_BUILD_TYPE`, single-config generators (Makefiles,
 Ninja, MinGW) use `RelWithDebInfo`. Generator and test-harness warnings
 are errors unless you pass `-DSDFAST_WARNINGS_AS_ERRORS=OFF`. Generated
 sources are not under that flag. `tests/README.md` describes the tests.
+
+To build a model, compile your driver with the generated model files
+and the numeric library, then link them. Generate that library once
+per language and precision with `-gl`. `-ge` includes it; the default
+`dish` set does not. The default prefix writes `sdlib.c` for C and
+`sdlib.f` for Fortran. MSVC compiles it to `sdlib.obj`; gcc and clang,
+including MinGW, compile it to `sdlib.o`.
 
 ## Usage
 
@@ -115,4 +117,4 @@ is the Fortran tutorial set; its notes pass `-lfortran`.
 the regression tests.
 
 Object files are `.obj` with MSVC and `.o` with gcc and clang,
-including MinGW, so the library object is `sdlib.obj` or `sdlib.o`.
+including MinGW.
