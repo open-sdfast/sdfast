@@ -164,8 +164,6 @@ void parse_cmdline(int argc,
                     }
                     if (!strcmp_ci("fortran", namep) || !strcmp_ci("f", namep)) 
                         sdfast_opt.lang = &FORTRAN_language;
-                    else if (!strcmp_ci("krc", namep))
-                        sdfast_opt.lang = &KRC_language;
                     else if (!strcmp_ci("ansic", namep) || !strcmp_ci("c", namep))
                         sdfast_opt.lang = &ANSIC_language;
                     else if (!strcmp_ci("cpp", namep) || !strcmp_ci("c++", namep))

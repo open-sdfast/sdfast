@@ -107,9 +107,6 @@ PROCESS_VAR(FILE                  *System,
                     }
                     lang = &ADSIM_language;
                     break;
-                case cKRCword:
-                    lang = &KRC_language;
-                    break;
                 case cCword:
                 case cANSICword:
                     lang = &ANSIC_language;
