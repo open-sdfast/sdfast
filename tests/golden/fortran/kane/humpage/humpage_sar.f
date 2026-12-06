@@ -1,6 +1,6 @@
 C
 C Generated TIMESTAMP by SD/FAST, Kane's formulation
-C (sdfast 2.1 #10001)
+C (sdfast 2.2 #10001)
 C
 C
 C These routines are passed to sdroot.
