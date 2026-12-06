@@ -123,7 +123,7 @@ PROCESS_VAR(FILE                  *System,
                 default:
                     USER_ERR();
                     fprintf(stderr,
-                      "Sorry, %s is not yet supported as an output language.\n",
+                      "Sorry, %s is not supported as an output language.\n",
                       Str32);
                     return 0;
             }
