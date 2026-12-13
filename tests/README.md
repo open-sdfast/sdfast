@@ -90,12 +90,13 @@ The drivers only print about five or six digits (`%g` and `f12.5`). On Linux the
 ## C++20
 
 `-lcpp` writes `{basename}_defs.hpp`, `{basename}_dyn.cpp`, and
-`{basename}_sar.cpp`. The library is problem-independent and is generated
-once. `-gl` or `-ge` writes both `{prefix}lib.hpp` and `{prefix}lib.cpp`
-(default `sdlib.hpp` and `sdlib.cpp`), the same pairing as `sdlib.c`. A
-model-only run does not write that header. `{basename}_defs.hpp` still
-`#include`s it; the header comes from the library run. `-p xx` names the
-pair `xxlib.hpp` and `xxlib.cpp`. There is no separate C++ golden tree.
+`{basename}_sar.cpp`. There is no generated library header. Library
+declarations live in `{basename}_defs.hpp`, the same place C puts them
+in `{basename}_defs.h`. `-gl` or `-ge` writes only `{prefix}lib.cpp`
+(default `sdlib.cpp`). That file includes no generated header. It
+carries its own `sdfast::Error`, guarded by `SDFAST_ERROR_DEFINED`,
+which is also the guard in each model header. `-p xx` names the
+library `xxlib.cpp`. There is no separate C++ golden tree.
 `sdfast_cpp` generates the same four models as the C golden test and
 compares the numerical code to those C files.
 

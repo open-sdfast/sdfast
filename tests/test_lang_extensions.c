@@ -606,10 +606,13 @@ static void check_smoke_texts(const char* tag, const char* defs_name,
     expect_contains(tag, defs, "std::span<");
     expect_contains(tag, defs, "void sdstate(");
     expect_contains(tag, defs, "void sdinit();");
+    expect_contains(tag, defs, "SDFAST_ERROR_DEFINED");
+    expect_contains(tag, defs, "namespace sdfast");
     expect_prototypes_same_line(tag, defs, 0);
     expect_absent(tag, defs, "Pend::sd");
     expect_absent(tag, defs, "[[maybe_unused]]");
     expect_absent(tag, defs, "-Wunused-parameter");
+    expect_absent(tag, defs, "sdlib.hpp");
     if (!brace_follows(dyn, "void Pend::sdinit()"))
         fail_msg(tag, "'{' is not on the line after void Pend::sdinit()");
     expect_contains(tag, dyn, "Pend::sd");
@@ -620,7 +623,10 @@ static void check_smoke_texts(const char* tag, const char* defs_name,
     expect_contains(tag, lib, "#include <functional>");
     expect_contains(tag, lib, "namespace sdfast {");
     expect_contains(tag, lib, "} /* namespace sdfast */");
+    expect_contains(tag, lib, "SDFAST_ERROR_DEFINED");
     expect_absent(tag, lib, "Pend::");
+    expect_absent(tag, lib, "#include \"");
+    expect_absent(tag, lib, "sdlib.hpp");
     free(defs);
     free(dyn);
     free(lib);
