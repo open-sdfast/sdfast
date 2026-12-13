@@ -98,19 +98,23 @@ C instance names now end in `_` (`sdgtopo_`, `sdgstate_`, `sdgerror_`),
 matching C++. The `#define` aliases are the same text in both languages
 (`#define q (sdgstate_.q_)`). Fortran does not use these names.
 
+C and C++ use the same block comments (`/* ... */`). The namespace
+close is `} /* namespace sdfast */`. Those comment tokens are compared,
+not stripped.
+
 What the comparator checks strictly, after the usual timestamp and path
 normalization:
 
-- each function body, token by token, including numeric literals
+- each function body, token by token, including comments and numeric
+  literals
 - the `sdgtopo_` and `sdginput_` initializer values (the C++ constructor
-  against the C file-scope aggregates)
+  against the C file-scope aggregates), comments included
 - the dyn-file field aliases
 - the info file
 
 What it rewrites before that compare, so those differences are not
 duplicated into a second golden:
 
-- comments (`//` versus `/* */`)
 - `std::span<T, E>(std::span(name).subspan(off).data(), E)` becomes
   `&name[off]`, which is what C prints for a `%R` argument, including
   offset 0

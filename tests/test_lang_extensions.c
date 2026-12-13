@@ -137,7 +137,8 @@ static void expect_prototypes_same_line(const char* what, const char* text,
                     has_paren = 1;
             }
         }
-        if (e > s && e[-1] == ';') {
+        /* "};" ends a class or a default lambda, not a prototype. */
+        if (e > s && e[-1] == ';' && !(e >= s + 2 && e[-2] == '}')) {
             int closed = e >= s + 2 && e[-2] == ')';
 
             if (prototypes_only && !closed)
@@ -205,11 +206,13 @@ static void check_table(void)
 {
     char buf[256];
     const unsigned cpp_need =
-        LANG_C_FAMILY | LANG_DECL_IN_ARGLIST | LANG_LINE_COMMENTS |
-        LANG_MODEL_HEADER | LANG_TRIM_FUNC_TYPE | LANG_ZERO_UNINIT |
-        LANG_EMPTY_RANGE | LANG_CLASS;
+        LANG_C_FAMILY | LANG_DECL_IN_ARGLIST | LANG_MODEL_HEADER |
+        LANG_TRIM_FUNC_TYPE | LANG_ZERO_UNINIT | LANG_EMPTY_RANGE |
+        LANG_CLASS;
 
     expect_true("C++ flags", (Cpp_language.flags & cpp_need) == cpp_need);
+    expect_true("C++ uses block comments",
+                (Cpp_language.flags & LANG_LINE_COMMENTS) == 0);
     expect_true("ANSI has no LANG_CLASS",
                 (ANSIC_language.flags & LANG_CLASS) == 0);
     expect_true("Fortran has no LANG_CLASS",
@@ -231,8 +234,11 @@ static void check_table(void)
     expect_streq("ANSI lib open", ANSIC_language.lib_b, "");
     expect_streq("ANSI lib close", ANSIC_language.lib_e, "");
     expect_streq("C++ lib open", Cpp_language.lib_b, "namespace sdfast {\n");
+    expect_streq("C++ comment open", Cpp_language.begin_cmt, "/* ");
+    expect_streq("C++ comment close", Cpp_language.end_cmt, " */\n");
+    expect_true("C++ comment indent", Cpp_language.cmt_indent == -3);
     expect_streq("C++ lib close", Cpp_language.lib_e,
-                 "}  // namespace sdfast\n");
+                 "} /* namespace sdfast */\n");
 
     expect_streq("ANSI casts", ANSIC_language.single_ptr_cast, "(float*)");
     expect_streq("ANSI double cast", ANSIC_language.double_ptr_cast,
@@ -613,7 +619,7 @@ static void check_smoke_texts(const char* tag, const char* defs_name,
     expect_contains(tag, lib, "#include <span>");
     expect_contains(tag, lib, "#include <functional>");
     expect_contains(tag, lib, "namespace sdfast {");
-    expect_contains(tag, lib, "}  // namespace sdfast");
+    expect_contains(tag, lib, "} /* namespace sdfast */");
     expect_absent(tag, lib, "Pend::");
     free(defs);
     free(dyn);

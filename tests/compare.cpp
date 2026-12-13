@@ -521,42 +521,6 @@ bool compare_number_lists(const std::vector<double>& actual,
 
 namespace {
 
-std::string strip_comments(const std::string& text) {
-  std::string out;
-  out.reserve(text.size());
-  for (size_t i = 0; i < text.size();) {
-    if (text[i] == '"' ) {
-      out.push_back(text[i++]);
-      while (i < text.size() && text[i] != '"') {
-        out.push_back(text[i]);
-        if (text[i] == '\\' && i + 1 < text.size())
-          out.push_back(text[++i]);
-        ++i;
-      }
-      if (i < text.size())
-        out.push_back(text[i++]);
-      continue;
-    }
-    if (i + 1 < text.size() && text[i] == '/' && text[i + 1] == '/') {
-      i += 2;
-      while (i < text.size() && text[i] != '\n')
-        ++i;
-      continue;
-    }
-    if (i + 1 < text.size() && text[i] == '/' && text[i + 1] == '*') {
-      i += 2;
-      while (i + 1 < text.size() &&
-             !(text[i] == '*' && text[i + 1] == '/'))
-        ++i;
-      if (i + 1 < text.size())
-        i += 2;
-      continue;
-    }
-    out.push_back(text[i++]);
-  }
-  return out;
-}
-
 std::string regex_rewrite(const std::string& text, const std::regex& re,
                           const std::function<std::string(const std::smatch&)>& fn) {
   std::string out;
@@ -656,7 +620,6 @@ std::string rewrite_data(const std::string& text) {
 }
 
 std::string prepare_cpp(std::string text) {
-  text = strip_comments(std::move(text));
   text = rewrite_lambdas(std::move(text));
   text = rewrite_subspans(std::move(text));
   text = rewrite_rebinds(std::move(text));
@@ -848,7 +811,7 @@ bool compare_cpp_to_c(const std::string& cpp_in, const std::string& c_in,
                       const CompareOptions& opt, std::string& report,
                       bool check_initializers) {
   std::string cpp = prepare_cpp(cpp_in);
-  std::string c = strip_comments(c_in);
+  std::string c = c_in;
   std::ostringstream out;
   bool ok = true;
 

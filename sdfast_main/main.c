@@ -255,7 +255,7 @@ static void close_lib_header(void)
 {
     if (!lib_header)
         return;
-    fputs("\n}  // namespace sdfast\n", lib_header);
+    fputs("\n} /* namespace sdfast */\n", lib_header);
     fprintf(lib_header, "#endif /* %s */\n", lib_hdr_guard);
     CLOSE_FILE(lib_header);
     lib_header = NULL;

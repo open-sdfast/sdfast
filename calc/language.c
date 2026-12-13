@@ -43,7 +43,7 @@ static char cpp_const_int_decl[] =
 static char cpp_header_b[] = "class %s {\npublic:\n";
 static char cpp_header_e[] = "};\n";
 static char cpp_lib_b[] = "namespace sdfast {\n";
-static char cpp_lib_e[] = "}  // namespace sdfast\n";
+static char cpp_lib_e[] = "} /* namespace sdfast */\n";
 static char cpp_integ_func_type[] =
     "const std::function<void(%t, %t*, %t*, %t*, int*)>&";
 static char cpp_root_func_type[] =
@@ -165,7 +165,7 @@ struct language FORTRAN_language = {
         &ANSIC_language,
         "C++", ".cpp", 0, 80, 4, 0,
         "[", "][", "]", "", "", "", "  ", ";",
-        "// ", -3, "\n",
+        "/* ", -3, " */\n",
         "", " = ",
         " < "," <= "," == "," != "," >= "," > "," && "," || ","!",
         "", "int ", "float ", "double ", "int ", "&", "*",
@@ -195,7 +195,7 @@ struct language FORTRAN_language = {
         "_",
         cpp_integ_func_type,
         cpp_root_func_type,
-        LANG_C_FAMILY|LANG_DECL_IN_ARGLIST|LANG_LINE_COMMENTS|LANG_MODEL_HEADER|
+        LANG_C_FAMILY|LANG_DECL_IN_ARGLIST|LANG_MODEL_HEADER|
         LANG_TRIM_FUNC_TYPE|LANG_ZERO_UNINIT|LANG_EMPTY_RANGE|LANG_CLASS },
     Pascal_language = {
         &Cpp_language,
