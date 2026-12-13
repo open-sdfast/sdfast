@@ -81,6 +81,63 @@ static void expect_absent(const char* what, const char* text,
     }
 }
 
+/* A prototype's ';' shares the line with the closing ')'. A line that
+ * is only ';' is the old artifact. Lines that contain '(' and end in
+ * ';' must end in ");", so constexpr members and "};" are left alone.
+ * prototypes_only: every ';' in the text is a prototype terminator. */
+static void expect_prototypes_same_line(const char* what, const char* text,
+                                        int prototypes_only)
+{
+    const char* p;
+    int closers = 0;
+
+    if (text == NULL) {
+        fail_msg(what, "no text");
+        return;
+    }
+    for (p = text; *p != '\0';) {
+        const char* nl = strchr(p, '\n');
+        const char* end = nl != NULL ? nl : p + strlen(p);
+        const char* s = p;
+        const char* e = end;
+        int has_paren = 0;
+
+        while (s < e && (*s == ' ' || *s == '\t' || *s == '\r'))
+            s++;
+        while (e > s && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r'))
+            e--;
+        if (e == s + 1 && *s == ';') {
+            fail_msg(what, "semicolon is on its own line");
+            if (nl == NULL)
+                break;
+            p = nl + 1;
+            continue;
+        }
+        if (e > s) {
+            const char* r;
+            for (r = s; r < e; r++) {
+                if (*r == '(')
+                    has_paren = 1;
+            }
+        }
+        if (e > s && e[-1] == ';') {
+            int closed = e >= s + 2 && e[-2] == ')';
+
+            if (prototypes_only && !closed)
+                fail_msg(what, "';' is not immediately after ')'");
+            if (has_paren && !closed)
+                fail_msg(what, "prototype does not end with );");
+            if (closed)
+                closers++;
+        }
+        if (nl == NULL)
+            break;
+        p = nl + 1;
+    }
+    if (closers == 0)
+        fail_msg(what, "no prototype ending in );");
+}
+
 static char* capture_decl(void (*emit)(FILE* fp))
 {
     FILE* fp;
@@ -229,6 +286,16 @@ static void emit_ansi_qualified_attempt(FILE* fp)
                  0);
 }
 
+static void emit_forward_init(FILE* fp)
+{
+    declare_proc(fp, DECL_FORWARD, "init", 0);
+}
+
+static void emit_define_init(FILE* fp)
+{
+    declare_proc(fp, 0, "init", 0);
+}
+
 static void emit_forward_spans(FILE* fp)
 {
     declare_proc(fp, DECL_FORWARD, "state",
@@ -295,6 +362,16 @@ static void check_declarations(void)
     expect_contains("ANSI byref", text, "double *err");
     expect_absent("ANSI no class", text, "Fbar::");
     expect_absent("ANSI no span", text, "span");
+    expect_prototypes_same_line("ANSI forward", text, 1);
+    free(text);
+
+    text = capture_decl(emit_forward_init);
+    expect_contains("ANSI no-arg prototype", text, "void sdinit(void);");
+    expect_prototypes_same_line("ANSI no-arg prototype", text, 1);
+    free(text);
+
+    text = capture_decl(emit_define_init);
+    expect_contains("ANSI no-arg definition", text, "void sdinit(void)\n{");
     free(text);
 
     text = capture_decl(emit_instance);
@@ -316,6 +393,16 @@ static void check_declarations(void)
     expect_contains("forward byref", text, "double *err");
     expect_contains("forward rank2", text, "double grid[2][4]");
     expect_absent("forward no qualified extent", text, "Fbar::kNq");
+    expect_prototypes_same_line("C++ forward", text, 1);
+    free(text);
+
+    text = capture_decl(emit_forward_init);
+    expect_contains("C++ no-arg prototype", text, "void sdinit();");
+    expect_prototypes_same_line("C++ no-arg prototype", text, 1);
+    free(text);
+
+    text = capture_decl(emit_define_init);
+    expect_contains("C++ no-arg definition", text, "void Fbar::sdinit()\n{");
     free(text);
 
     text = capture_decl(emit_outline_spans);
@@ -324,7 +411,7 @@ static void check_declarations(void)
                     "std::span<double, Fbar::kNq> qin");
     expect_contains("outline dup", text,
                     "std::span<double, Fbar::kNq> dqin");
-    expect_contains("outline body", text, "{");
+    expect_contains("outline body", text, ")\n{");
     free(text);
 
     SET_CLASS_NAME(NULL);
@@ -496,9 +583,12 @@ static void check_smoke_texts(const char* tag, const char* defs_name,
     expect_contains(tag, defs, "static constexpr int kNq");
     expect_contains(tag, defs, "std::span<");
     expect_contains(tag, defs, "void sdstate(");
+    expect_contains(tag, defs, "void sdinit();");
+    expect_prototypes_same_line(tag, defs, 0);
     expect_absent(tag, defs, "Pend::sd");
     expect_absent(tag, defs, "[[maybe_unused]]");
     expect_absent(tag, defs, "-Wunused-parameter");
+    expect_contains(tag, dyn, "void Pend::sdinit()\n{");
     expect_contains(tag, dyn, "Pend::sd");
     expect_contains(tag, dyn, "std::span<");
     expect_contains(tag, dyn, "Pend::kNq");

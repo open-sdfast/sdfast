@@ -625,10 +625,17 @@ static void declare_proc_va(FILE* F, unsigned decl_flags, va_list* argptr)
             do_declare_vars2(F, vtype, pvar, argptr, decl_flags|DECL_PROC, 0);
         else
             do_declare_vars1(F, vtype, pvar, argptr, decl_flags|DECL_PROC, 0);
-        efprintf(F, ")\n");
+        /* A definition keeps '{' on the next line. A forward declaration
+         * keeps ';' on the same line as ')': void sdinit(void); */
+        if (decl_flags & DECL_FORWARD)
+            efprintf(F, ")");
+        else
+            efprintf(F, ")\n");
     } else {
         efprintf(F, "%s", Lang->proc_noargs_decl);
-        if (!(Lang->flags & LANG_DECL2))
+        /* Same split as the ')' above. "(void);" and "();" stay one line.
+         * LANG_DECL2 languages never reach this function. */
+        if (!(Lang->flags & LANG_DECL2) && !(decl_flags & DECL_FORWARD))
             efprintf(F, "\n");
     }
 

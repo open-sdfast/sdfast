@@ -334,6 +334,57 @@ bool expect_eq(const std::string& what, int got, int want) {
   return false;
 }
 
+// Prototypes end with ");" on the closing line. A line that is only ";"
+// is the forward-declaration artifact. constexpr-style lines have no '('.
+int check_prototype_closers(const std::string& header,
+                            const std::string& noargs) {
+  int closers = 0;
+  int rc = 0;
+  size_t i = 0;
+  while (i < header.size()) {
+    size_t eol = header.find('\n', i);
+    if (eol == std::string::npos)
+      eol = header.size();
+    std::string line = header.substr(i, eol - i);
+    i = eol < header.size() ? eol + 1 : eol;
+    if (!line.empty() && line.back() == '\r')
+      line.pop_back();
+    size_t b = 0;
+    while (b < line.size() && (line[b] == ' ' || line[b] == '\t'))
+      ++b;
+    size_t e = line.size();
+    while (e > b && (line[e - 1] == ' ' || line[e - 1] == '\t'))
+      --e;
+    if (e == b)
+      continue;
+    if (e == b + 1 && line[b] == ';') {
+      std::cerr << "[FAIL] prototype ';' is on its own line\n";
+      rc = 1;
+      continue;
+    }
+    bool has_paren = line.find('(', b) != std::string::npos &&
+                     line.find('(', b) < e;
+    if (line[e - 1] == ';' && has_paren) {
+      if (e < b + 2 || line[e - 2] != ')') {
+        std::cerr << "[FAIL] prototype does not end with ');': " << line
+                  << "\n";
+        rc = 1;
+      } else {
+        ++closers;
+      }
+    }
+  }
+  if (closers == 0) {
+    std::cerr << "[FAIL] header has no prototype ending in ');'\n";
+    rc = 1;
+  }
+  if (header.find(noargs) == std::string::npos) {
+    std::cerr << "[FAIL] missing " << noargs << "\n";
+    rc = 1;
+  }
+  return rc;
+}
+
 }  // namespace
 
 int option_test() {
@@ -441,6 +492,7 @@ int check_model_defs(const std::filesystem::path& defs,
     std::cerr << "[FAIL] missing defs, info, or dyn for size check\n";
     return 1;
   }
+  int rc = check_prototype_closers(header, "void " + prefix + "init(void);");
   const auto macros = parse_defines(header, pfx);
   const auto reported = parse_info_params(info_text);
   const auto topo = parse_gtopo_scalars(dyn_text);
@@ -459,7 +511,6 @@ int check_model_defs(const std::filesystem::path& defs,
       {"nuser", "NUSERC"},
   };
 
-  int rc = 0;
   auto macro_of = [&](const char* name, int& value) -> bool {
     auto it = macros.find(name);
     if (it == macros.end()) {
