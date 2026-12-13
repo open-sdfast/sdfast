@@ -33,7 +33,6 @@ static void include_defs(FILE* F);
 static void derive_lib_header(void);
 static int open_lib_header(void);
 static void close_lib_header(void);
-static void emit_lib_prototypes(FILE* hdr);
 static void emit_class_public_tail(FILE* hdr);
 static void note_defs_leaf(void);
 
@@ -206,7 +205,8 @@ static void emit_user_prototypes(FILE* hdr)
 
 /* Library source name -> declaration header, keeping the directory.
  * libname is set only when this run writes the library source. Otherwise
- * use the same prefix + "lib" + suffix that -gl would choose. */
+ * the model header's #include uses prefix + "lib" + suffix, the name a
+ * later -gl run will write. This does not create the file. */
 static void derive_lib_header(void)
 {
     char fallback[256];
@@ -467,34 +467,6 @@ static void include_defs(FILE* F)
         note_defs_leaf();
     if (defs_leaf[0])
         fprintf(F, "#include \"%s\"\n", defs_leaf);
-}
-
-/* Declarations for sdlib.hpp when this run does not write sdlib.cpp.
- * The class header includes that file either way. */
-static void emit_lib_prototypes(FILE* hdr)
-{
-    FILE* saved = model_header;
-    int saved_proto = proto_only;
-
-    model_header = NULL;
-    proto_only = 1;
-    efprintf_reset_state();
-    PRINT_SDPRERRMSG(hdr);
-    PRINT_ERRSTUFF(hdr);
-    PRINT_SDLDUSLV(hdr);
-    PRINT_SDQRSLV(hdr);
-    PRINT_SDLSSLV(hdr);
-    PRINT_SDROOT(hdr);
-    PRINT_SDINTEG(hdr);
-    PRINT_SDDC2ANG(hdr);
-    PRINT_SDDC2QUAT(hdr);
-    PRINT_SDANG2DC(hdr);
-    PRINT_SDQUAT2DC(hdr);
-    PRINT_VECSUBS(hdr);
-    PRINT_SDSERIALNO(hdr);
-    proto_only = saved_proto;
-    model_header = saved;
-    efprintf_reset_state();
 }
 
 /* Lang->diag_preamble is empty except for languages that suppress
@@ -972,19 +944,9 @@ Equation complexity:\n\
     if (Lang->flags & LANG_CLASS)
         SET_CLASS_NAME(NULL);
 
-    /* The class header includes the library header even when the library
-     * source is left for another run (-gl), matching C's prototypes. */
-    if ((Lang->flags & LANG_CLASS) && !sdfast_opt.genlib &&
-        (sdfast_opt.genhdr || sdfast_opt.gendyn || sdfast_opt.gensar)) {
-        if (open_lib_header()) {
-            exitstat = EXIT_FILEERR;
-            goto error_return;
-        }
-        emit_lib_prototypes(lib_header);
-        close_lib_header();
-    }
-
-    /* The Library File (sdlduslv, sdroot, ...) */
+    /* The Library File (sdlduslv, sdroot, ...). sdlib.hpp is written
+     * only in this same run, with sdlib.cpp. The model header includes
+     * that name either way; the user gets the file from the library run. */
     if (sdfast_opt.genlib) {
         if (openw(&libF, sdfast_opt.libname)) {
             exitstat = EXIT_FILEERR;

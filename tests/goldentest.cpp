@@ -585,27 +585,43 @@ int cpp_edge_cases(const std::filesystem::path& source,
     std::cerr << "[FAIL] default -lcpp pend\n";
     return 1;
   }
-  if (std::filesystem::exists(dish / "sdlib.cpp")) {
-    std::cerr << "[FAIL] default -lcpp wrote sdlib.cpp\n";
+  if (std::filesystem::exists(dish / "sdlib.cpp") ||
+      std::filesystem::exists(dish / "sdlib.hpp")) {
+    std::cerr << "[FAIL] default -lcpp wrote the library\n";
     rc = 1;
   }
   std::string dish_dyn = read_file(dish / "pend_dyn.cpp");
   std::string dish_defs = read_file(dish / "pend_defs.hpp");
-  std::string dish_lib = read_file(dish / "sdlib.hpp");
   bool dish_ok = true;
   dish_ok &= require_text("dish dyn", dish_dyn, "#include \"pend_defs.hpp\"",
                           true);
   dish_ok &= require_text("dish defs", dish_defs, "#include \"sdlib.hpp\"",
                           true);
   dish_ok &= require_text("dish defs", dish_defs, "sdfast::Error err_{}", true);
-  dish_ok &= require_text("dish lib", dish_lib, "SDFAST_ERROR_DEFINED", true);
-  dish_ok &= require_text("dish lib", dish_lib, "struct Error", true);
   if (!dish_ok)
     rc = 1;
-  else if (compile_generated_cpp(cxx, dish.string(),
-                                 {"pend_dyn.cpp", "pend_sar.cpp"}) != 0) {
-    std::cerr << "[FAIL] default -lcpp compile without sdlib.cpp\n";
+  else if (run_program(sdfast.string(),
+                       {"-lcpp", "-gl", pend.string(), "pend"},
+                       dish.string()) != 0) {
+    std::cerr << "[FAIL] -gl pend\n";
     rc = 1;
+  } else if (!std::filesystem::exists(dish / "sdlib.hpp") ||
+             !std::filesystem::exists(dish / "sdlib.cpp")) {
+    std::cerr << "[FAIL] -gl did not write sdlib.hpp and sdlib.cpp\n";
+    rc = 1;
+  } else {
+    std::string dish_lib = read_file(dish / "sdlib.hpp");
+    bool lib_ok = true;
+    lib_ok &= require_text("dish lib", dish_lib, "SDFAST_ERROR_DEFINED", true);
+    lib_ok &= require_text("dish lib", dish_lib, "struct Error", true);
+    if (!lib_ok)
+      rc = 1;
+    else if (compile_generated_cpp(cxx, dish.string(),
+                                   {"pend_dyn.cpp", "pend_sar.cpp",
+                                    "sdlib.cpp"}) != 0) {
+      std::cerr << "[FAIL] -lcpp model plus library compile\n";
+      rc = 1;
+    }
   }
 
   std::filesystem::path prefixed = "generated/cpp/edges/prefix";
@@ -618,8 +634,21 @@ int cpp_edge_cases(const std::filesystem::path& source,
     rc = 1;
   } else if (!require_text("prefix defs", read_file(prefixed / "pend_defs.hpp"),
                            "#include \"xxlib.hpp\"", true) ||
-             !std::filesystem::exists(prefixed / "xxlib.hpp")) {
-    std::cerr << "[FAIL] -p xx library header name\n";
+             std::filesystem::exists(prefixed / "xxlib.hpp") ||
+             std::filesystem::exists(prefixed / "xxlib.cpp")) {
+    std::cerr << "[FAIL] -p xx model run and the library header name\n";
+    rc = 1;
+  } else if (run_program(sdfast.string(),
+                         {"-lcpp", "-p", "xx", "-gl", pend.string(), "pend"},
+                         prefixed.string()) != 0 ||
+             !std::filesystem::exists(prefixed / "xxlib.hpp") ||
+             !std::filesystem::exists(prefixed / "xxlib.cpp")) {
+    std::cerr << "[FAIL] -p xx -gl library pair\n";
+    rc = 1;
+  } else if (compile_generated_cpp(cxx, prefixed.string(),
+                                   {"pend_dyn.cpp", "pend_sar.cpp",
+                                    "xxlib.cpp"}) != 0) {
+    std::cerr << "[FAIL] -p xx model plus library compile\n";
     rc = 1;
   }
 
@@ -631,7 +660,10 @@ int cpp_edge_cases(const std::filesystem::path& source,
     std::cerr << "[FAIL] -gd pend crashed or failed\n";
     rc = 1;
   } else if (!require_text("dyn-only", read_file(dynonly / "pend_dyn.cpp"),
-                           "#include \"pend_defs.hpp\"", true)) {
+                           "#include \"pend_defs.hpp\"", true) ||
+             std::filesystem::exists(dynonly / "sdlib.hpp") ||
+             std::filesystem::exists(dynonly / "sdlib.cpp")) {
+    std::cerr << "[FAIL] -gd wrote the library or omitted the include\n";
     rc = 1;
   }
 
@@ -648,20 +680,32 @@ int cpp_edge_cases(const std::filesystem::path& source,
     hdr_ok &= require_text("header-only", text, "struct sdgtopo_t", true);
     hdr_ok &= require_text("header-only", text, "sdfast::Error err_{}", true);
     hdr_ok &= require_text("header-only", text, "private:", true);
-    if (!hdr_ok || !std::filesystem::exists(hdr / "sdlib.hpp"))
+    hdr_ok &= require_text("header-only", text, "#include \"sdlib.hpp\"", true);
+    if (!hdr_ok)
       rc = 1;
+    else if (std::filesystem::exists(hdr / "sdlib.hpp") ||
+             std::filesystem::exists(hdr / "sdlib.cpp")) {
+      std::cerr << "[FAIL] -gh wrote the library\n";
+      rc = 1;
+    }
   }
 
   std::filesystem::path both = "generated/cpp/edges/both";
   std::filesystem::remove_all(both);
   std::filesystem::create_directories(both);
   if (run_program(sdfast.string(),
-                  {"-lcpp", "-p", "aa", "-gh", pend.string(), "aa"},
+                  {"-lcpp", "-p", "aa", "-ghl", pend.string(), "aa"},
                   both.string()) != 0 ||
       run_program(sdfast.string(),
-                  {"-lcpp", "-p", "bb", "-gh", pend.string(), "bb"},
+                  {"-lcpp", "-p", "bb", "-ghl", pend.string(), "bb"},
                   both.string()) != 0) {
     std::cerr << "[FAIL] two prefixed headers\n";
+    rc = 1;
+  } else if (!std::filesystem::exists(both / "aalib.hpp") ||
+             !std::filesystem::exists(both / "aalib.cpp") ||
+             !std::filesystem::exists(both / "bblib.hpp") ||
+             !std::filesystem::exists(both / "bblib.cpp")) {
+    std::cerr << "[FAIL] prefixed library run did not write the pair\n";
     rc = 1;
   } else if (!write_file(both / "both.cpp",
                          "#include \"aa_defs.hpp\"\n"

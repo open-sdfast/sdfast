@@ -89,13 +89,15 @@ The drivers only print about five or six digits (`%g` and `f12.5`). On Linux the
 
 ## C++20
 
-`-lcpp` writes `{basename}_defs.hpp`, `{basename}_dyn.cpp`,
-`{basename}_sar.cpp`, and `sdlib.hpp`. `sdlib.cpp` is written with `-gl`
-or `-ge`, same as `sdlib.c`. A default run still writes `sdlib.hpp`,
-because the class header includes it. `-p xx` names that header
-`xxlib.hpp`. There is no separate C++ golden tree. `sdfast_cpp`
-generates the same four models as the C golden test and compares the
-numerical code to those C files.
+`-lcpp` writes `{basename}_defs.hpp`, `{basename}_dyn.cpp`, and
+`{basename}_sar.cpp`. The library is problem-independent and is generated
+once. `-gl` or `-ge` writes both `{prefix}lib.hpp` and `{prefix}lib.cpp`
+(default `sdlib.hpp` and `sdlib.cpp`), the same pairing as `sdlib.c`. A
+model-only run does not write that header. `{basename}_defs.hpp` still
+`#include`s it; the header comes from the library run. `-p xx` names the
+pair `xxlib.hpp` and `xxlib.cpp`. There is no separate C++ golden tree.
+`sdfast_cpp` generates the same four models as the C golden test and
+compares the numerical code to those C files.
 
 C instance names now end in `_` (`sdgtopo_`, `sdgstate_`, `sdgerror_`),
 matching C++. The `#define` aliases are the same text in both languages
