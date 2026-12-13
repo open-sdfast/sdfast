@@ -33,7 +33,9 @@ static void include_defs(FILE* F);
 static void derive_lib_header(void);
 static int open_lib_header(void);
 static void close_lib_header(void);
+static void emit_lib_prototypes(FILE* hdr);
 static void emit_class_public_tail(FILE* hdr);
+static void note_defs_leaf(void);
 
 /* Leaf name of {basename}_defs.h, for #include in dyn/sar/aux. */
 static char defs_leaf[256];
@@ -202,11 +204,23 @@ static void emit_user_prototypes(FILE* hdr)
     }
 }
 
-/* sdlib.cpp -> sdlib.hpp, keeping the library file's directory. */
+/* Library source name -> declaration header, keeping the directory.
+ * libname is set only when this run writes the library source. Otherwise
+ * use the same prefix + "lib" + suffix that -gl would choose. */
 static void derive_lib_header(void)
 {
-    const char* libname = (sdfast_opt.libname && sdfast_opt.libname[0])
-                              ? sdfast_opt.libname : "sdlib.cpp";
+    char fallback[256];
+    const char* libname = sdfast_opt.libname;
+    const char* prefix;
+    const char* suf;
+
+    if (!libname || !libname[0]) {
+        prefix = (sdfast_opt.prefix && sdfast_opt.prefix[0])
+                     ? sdfast_opt.prefix : "sd";
+        suf = Lang->file_suffix;
+        snprintf(fallback, sizeof fallback, "%slib%s", prefix, suf);
+        libname = fallback;
+    }
     const char* slash = libname;
     const char* p;
     const char* dot;
@@ -244,7 +258,12 @@ static int open_lib_header(void)
     fprintf(lib_header, "#include <span>\n");
     fprintf(lib_header, "#include <functional>\n");
     fputs("\nnamespace sdfast {\n\n", lib_header);
-    fputs("struct Error {\n    int lasterr_;\n    int lastrou_;\n};\n\n",
+    /* One definition when two prefixed models are included together.
+     * The function prototypes below still differ by prefix. */
+    fputs("#ifndef SDFAST_ERROR_DEFINED\n"
+          "#define SDFAST_ERROR_DEFINED\n"
+          "struct Error {\n    int lasterr_;\n    int lastrou_;\n};\n"
+          "#endif\n\n",
           lib_header);
     efprintf_reset_state();
     model_header = lib_header;
@@ -405,8 +424,12 @@ static void close_defs_header(int announce)
     proto_only = 0;
     if (!model_header)
         return;
-    if (Lang->flags & LANG_CLASS)
+    if (Lang->flags & LANG_CLASS) {
+        /* Header-only runs never enter the dynamics file, which is
+         * otherwise where the private state is written. */
+        emit_pending_class_layout(model_header);
         emit_class_public_tail(model_header);
+    }
     fputs(Lang->header_e, model_header);
     fprintf(model_header, "#endif /* %s */\n", defs_guard);
     CLOSE_FILE(model_header);
@@ -416,10 +439,62 @@ static void close_defs_header(int announce)
         printf("Header File %s generated.\n", sdfast_opt.hdrname);
 }
 
+/* Header leaf for a source include. Set when the header is written, and
+ * also for a source-only run that expects a header from another run. */
+static void note_defs_leaf(void)
+{
+    char fallback[256];
+    const char* hdr = sdfast_opt.hdrname;
+    const char* base;
+    const char* suf;
+
+    if (defs_leaf[0])
+        return;
+    if (!hdr || !hdr[0]) {
+        base = (sdfast_opt.basename && sdfast_opt.basename[0])
+                   ? sdfast_opt.basename : "model";
+        suf = Lang->header_suffix;
+        snprintf(fallback, sizeof fallback, "%s_defs%s", base, suf);
+        hdr = fallback;
+    }
+    strncpy(defs_leaf, path_leaf(hdr), sizeof defs_leaf - 1);
+    defs_leaf[sizeof defs_leaf - 1] = '\0';
+}
+
 static void include_defs(FILE* F)
 {
+    if ((Lang->flags & LANG_CLASS) && !defs_leaf[0])
+        note_defs_leaf();
     if (defs_leaf[0])
         fprintf(F, "#include \"%s\"\n", defs_leaf);
+}
+
+/* Declarations for sdlib.hpp when this run does not write sdlib.cpp.
+ * The class header includes that file either way. */
+static void emit_lib_prototypes(FILE* hdr)
+{
+    FILE* saved = model_header;
+    int saved_proto = proto_only;
+
+    model_header = NULL;
+    proto_only = 1;
+    efprintf_reset_state();
+    PRINT_SDPRERRMSG(hdr);
+    PRINT_ERRSTUFF(hdr);
+    PRINT_SDLDUSLV(hdr);
+    PRINT_SDQRSLV(hdr);
+    PRINT_SDLSSLV(hdr);
+    PRINT_SDROOT(hdr);
+    PRINT_SDINTEG(hdr);
+    PRINT_SDDC2ANG(hdr);
+    PRINT_SDDC2QUAT(hdr);
+    PRINT_SDANG2DC(hdr);
+    PRINT_SDQUAT2DC(hdr);
+    PRINT_VECSUBS(hdr);
+    PRINT_SDSERIALNO(hdr);
+    proto_only = saved_proto;
+    model_header = saved;
+    efprintf_reset_state();
 }
 
 /* Lang->diag_preamble is empty except for languages that suppress
@@ -896,6 +971,18 @@ Equation complexity:\n\
     close_defs_header(1);
     if (Lang->flags & LANG_CLASS)
         SET_CLASS_NAME(NULL);
+
+    /* The class header includes the library header even when the library
+     * source is left for another run (-gl), matching C's prototypes. */
+    if ((Lang->flags & LANG_CLASS) && !sdfast_opt.genlib &&
+        (sdfast_opt.genhdr || sdfast_opt.gendyn || sdfast_opt.gensar)) {
+        if (open_lib_header()) {
+            exitstat = EXIT_FILEERR;
+            goto error_return;
+        }
+        emit_lib_prototypes(lib_header);
+        close_lib_header();
+    }
 
     /* The Library File (sdlduslv, sdroot, ...) */
     if (sdfast_opt.genlib) {

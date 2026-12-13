@@ -85,36 +85,62 @@ void emit_class_file_preamble(FILE *F)
 
 /* Nested private state, then the source-file aliases and constructor.
  * Aux files (init == 0) only need the aliases: the header is already
- * written and included. */
+ * written and included.
+ *
+ * Symbol registration happens inside the struct pass. A dynamics run
+ * with no header still has to make that pass (the text is discarded)
+ * or later routines crash on unregistered names. A header-only run
+ * writes the same text from emit_pending_class_layout. */
+static int class_layout_done;
+
+static void write_class_layout(FILE *H)
+{
+    int saved = lexlev;
+
+    efprintf_reset_state();
+    lexlev = 0;
+    fprintf(H, "private:\n");
+    declare_sdgtopo_vars(H, DECL_STRUCT);
+    declare_sdginput_vars(H, DECL_STRUCT);
+    declare_sdgstate_vars(H, DECL_STRUCT);
+    declare_sdglhs_vars(H, DECL_STRUCT);
+    declare_sdgrhs_vars(H, DECL_STRUCT);
+    declare_sdgtemp_vars(H, DECL_STRUCT);
+    lexlev = 0;
+    efprintf(H, "    %Agtopo_t %Agtopo_;\n");
+    efprintf(H, "    %Aginput_t %Aginput_;\n");
+    efprintf(H, "    %Agstate_t %Agstate_{};\n");
+    efprintf(H, "    %Aglhs_t %Aglhs_{};\n");
+    efprintf(H, "    %Agrhs_t %Agrhs_{};\n");
+    efprintf(H, "    %Agtemp_t %Agtemp_{};\n");
+    fprintf(H, "    %s step_{};\n",
+            gSinglePrecision ? "float" : "double");
+    fprintf(H, "    sdfast::Error err_{};\n");
+    fprintf(H, "public:\n");
+    efprintf_reset_state();
+    lexlev = saved;
+    class_layout_done = 1;
+}
+
+void emit_pending_class_layout(FILE *H)
+{
+    if (!(Lang->flags & LANG_CLASS) || class_layout_done || !H)
+        return;
+    write_class_layout(H);
+}
+
 static void declare_class_state(FILE *F, int init)
 {
-    FILE *H = model_header;
-    int saved = lexlev;
-    int nosym = (init ? 0 : DECL_NODSYM);
-
-    if (init && H) {
-        efprintf_reset_state();
-        lexlev = 0;
-        fprintf(H, "private:\n");
-        declare_sdgtopo_vars(H, DECL_STRUCT | nosym);
-        declare_sdginput_vars(H, DECL_STRUCT | nosym);
-        declare_sdgstate_vars(H, DECL_STRUCT | nosym);
-        declare_sdglhs_vars(H, DECL_STRUCT | nosym);
-        declare_sdgrhs_vars(H, DECL_STRUCT | nosym);
-        declare_sdgtemp_vars(H, DECL_STRUCT | nosym);
-        lexlev = 0;
-        efprintf(H, "    %Agtopo_t %Agtopo_;\n");
-        efprintf(H, "    %Aginput_t %Aginput_;\n");
-        efprintf(H, "    %Agstate_t %Agstate_{};\n");
-        efprintf(H, "    %Aglhs_t %Aglhs_{};\n");
-        efprintf(H, "    %Agrhs_t %Agrhs_{};\n");
-        efprintf(H, "    %Agtemp_t %Agtemp_{};\n");
-        fprintf(H, "    %s step_{};\n",
-                gSinglePrecision ? "float" : "double");
-        fprintf(H, "    sdfast::Error err_{};\n");
-        fprintf(H, "public:\n");
-        efprintf_reset_state();
-        lexlev = saved;
+    if (init && !class_layout_done) {
+        if (model_header) {
+            write_class_layout(model_header);
+        } else {
+            FILE *sink = tmpfile();
+            if (sink) {
+                write_class_layout(sink);
+                fclose(sink);
+            }
+        }
     }
 
     emit_class_file_preamble(F);

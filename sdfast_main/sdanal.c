@@ -46,32 +46,47 @@ static void emit_user_call(FILE* F, const char* stem, const char* args)
     cxx_emit_stmt(F, buf);
 }
 
+/* Zero counts are stored as 1-element arrays. The span extent is the
+ * constexpr token only when that token equals the stored size. */
+static void stored_extent(char* dst, size_t n, int count, const char* token)
+{
+    if (count >= 1)
+        snprintf(dst, n, "%s", token);
+    else
+        snprintf(dst, n, "1");
+}
+
 /* q is always the whole object in the C text. u_address means C
- * prints &uname[uoff] (%R); otherwise C prints the bare name. */
+ * prints &uname[uoff] (%R); otherwise C prints the bare name.
+ * qext/uext are kNq/kNu for callbacks. sdstate uses the stored size
+ * so a zero count still matches the 1-element parameter. */
 static void fill_qu(char* qspan, size_t nq, char* uspan, size_t nu,
                     const char* qtype, const char* utype,
-                    const char* qname, int qoff,
-                    const char* uname, int uoff, int u_address)
+                    const char* qname, int qoff, const char* qext,
+                    const char* uname, int uoff, int u_address,
+                    const char* uext)
 {
     if (qoff)
-        cxx_span_view(qspan, nq, qtype, qname, qoff, "kNq");
+        cxx_span_view(qspan, nq, qtype, qname, qoff, qext);
     else
-        cxx_span_rebind(qspan, nq, qtype, qname, "kNq");
+        cxx_span_rebind(qspan, nq, qtype, qname, qext);
     if (u_address)
-        cxx_span_view(uspan, nu, utype, uname, uoff, "kNu");
+        cxx_span_view(uspan, nu, utype, uname, uoff, uext);
     else
-        cxx_span_rebind(uspan, nu, utype, uname, "kNu");
+        cxx_span_rebind(uspan, nu, utype, uname, uext);
 }
 
 static void emit_state_call(FILE* F, const char* time_expr,
                             const char* qname, int qoff,
                             const char* uname, int uoff, int u_address)
 {
-    char qspan[220], uspan[220], buf[700];
+    char qspan[220], uspan[220], buf[700], qext[16], uext[16];
     const char* t = lang_float_name();
 
+    stored_extent(qext, sizeof qext, SysI.nq, "kNq");
+    stored_extent(uext, sizeof uext, SysI.s, "kNu");
     fill_qu(qspan, sizeof qspan, uspan, sizeof uspan, t, t,
-            qname, qoff, uname, uoff, u_address);
+            qname, qoff, qext, uname, uoff, u_address, uext);
     snprintf(buf, sizeof buf, "%sstate(%s, %s, %s)",
              gPrefix, time_expr, qspan, uspan);
     cxx_emit_stmt(F, buf);
@@ -85,7 +100,7 @@ static void emit_motion_call(FILE* F, const char* time_expr,
 
     fill_qu(qspan, sizeof qspan, uspan, sizeof uspan,
             cxx_const_float(), lang_float_name(),
-            qname, qoff, uname, uoff, u_address);
+            qname, qoff, "kNq", uname, uoff, u_address, "kNu");
     snprintf(args, sizeof args, "%s, %s, %s", time_expr, qspan, uspan);
     emit_user_call(F, "umotion", args);
 }
@@ -98,7 +113,7 @@ static void emit_force_call(FILE* F, const char* time_expr,
 
     fill_qu(qspan, sizeof qspan, uspan, sizeof uspan,
             cxx_const_float(), cxx_const_float(),
-            qname, qoff, uname, uoff, u_address);
+            qname, qoff, "kNq", uname, uoff, u_address, "kNu");
     snprintf(args, sizeof args, "%s, %s, %s", time_expr, qspan, uspan);
     emit_user_call(F, "uforce", args);
 }
@@ -106,27 +121,20 @@ static void emit_force_call(FILE* F, const char* time_expr,
 static void emit_deriv_call(FILE* F, const char* qname, int qoff,
                             const char* uname, int uoff)
 {
-    char qspan[220], uspan[220], buf[700];
+    char qspan[220], uspan[220], buf[700], qext[16], uext[16];
     const char* t = lang_float_name();
 
-    /* qdot is the whole object. The u argument is always &name[off]. */
+    /* qdot is the whole object. The u argument is always &name[off].
+     * Extents follow the stored parameter size, not a zero constexpr. */
+    stored_extent(qext, sizeof qext, SysI.nq, "kNq");
+    stored_extent(uext, sizeof uext, SysI.s, "kNu");
     if (qoff)
-        cxx_span_view(qspan, sizeof qspan, t, qname, qoff, "kNq");
+        cxx_span_view(qspan, sizeof qspan, t, qname, qoff, qext);
     else
-        cxx_span_rebind(qspan, sizeof qspan, t, qname, "kNq");
-    cxx_span_view(uspan, sizeof uspan, t, uname, uoff, "kNu");
+        cxx_span_rebind(qspan, sizeof qspan, t, qname, qext);
+    cxx_span_view(uspan, sizeof uspan, t, uname, uoff, uext);
     snprintf(buf, sizeof buf, "%sderiv(%s, %s)", gPrefix, qspan, uspan);
     cxx_emit_stmt(F, buf);
-}
-
-/* Zero counts are stored as 1-element arrays. The span extent is the
- * constexpr token only when that token equals the stored size. */
-static void stored_extent(char* dst, size_t n, int count, const char* token)
-{
-    if (count >= 1)
-        snprintf(dst, n, "%s", token);
-    else
-        snprintf(dst, n, "1");
 }
 
 static void emit_cons_call(FILE* F, const char* fn, const char* name,

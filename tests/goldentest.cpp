@@ -466,6 +466,10 @@ int main()
     }
     for (int step = 0; step < 20; step++) step_run(&solo_a);
     for (int step = 0; step < 20; step++) step_run(&solo_b);
+    if (a.err || b.err || solo_a.err || solo_b.err) {
+        std::printf("integration returned an error\n");
+        return 1;
+    }
     if (!same(&a, &solo_a) || !same(&b, &solo_b)) {
         std::printf("interleaved instance diverged from its solo run\n");
         return 1;
@@ -564,6 +568,150 @@ int run_fbar_parity(const std::filesystem::path& source,
 }
 
 } // namespace
+
+int cpp_edge_cases(const std::filesystem::path& source,
+                   const std::filesystem::path& sdfast,
+                   const std::string& cxx) {
+  std::filesystem::path pend =
+      source / "tests" / "golden" / "c" / "kane" / "pend" / "pend.sd";
+  std::filesystem::path sphere = source / "examples" / "c" / "sphere.sd";
+  int rc = 0;
+
+  std::filesystem::path dish = "generated/cpp/edges/dish";
+  std::filesystem::remove_all(dish);
+  std::filesystem::create_directories(dish);
+  if (run_program(sdfast.string(), {"-lcpp", pend.string(), "pend"},
+                  dish.string()) != 0) {
+    std::cerr << "[FAIL] default -lcpp pend\n";
+    return 1;
+  }
+  if (std::filesystem::exists(dish / "sdlib.cpp")) {
+    std::cerr << "[FAIL] default -lcpp wrote sdlib.cpp\n";
+    rc = 1;
+  }
+  std::string dish_dyn = read_file(dish / "pend_dyn.cpp");
+  std::string dish_defs = read_file(dish / "pend_defs.hpp");
+  std::string dish_lib = read_file(dish / "sdlib.hpp");
+  bool dish_ok = true;
+  dish_ok &= require_text("dish dyn", dish_dyn, "#include \"pend_defs.hpp\"",
+                          true);
+  dish_ok &= require_text("dish defs", dish_defs, "#include \"sdlib.hpp\"",
+                          true);
+  dish_ok &= require_text("dish defs", dish_defs, "sdfast::Error err_{}", true);
+  dish_ok &= require_text("dish lib", dish_lib, "SDFAST_ERROR_DEFINED", true);
+  dish_ok &= require_text("dish lib", dish_lib, "struct Error", true);
+  if (!dish_ok)
+    rc = 1;
+  else if (compile_generated_cpp(cxx, dish.string(),
+                                 {"pend_dyn.cpp", "pend_sar.cpp"}) != 0) {
+    std::cerr << "[FAIL] default -lcpp compile without sdlib.cpp\n";
+    rc = 1;
+  }
+
+  std::filesystem::path prefixed = "generated/cpp/edges/prefix";
+  std::filesystem::remove_all(prefixed);
+  std::filesystem::create_directories(prefixed);
+  if (run_program(sdfast.string(),
+                  {"-lcpp", "-p", "xx", pend.string(), "pend"},
+                  prefixed.string()) != 0) {
+    std::cerr << "[FAIL] -p xx -lcpp pend\n";
+    rc = 1;
+  } else if (!require_text("prefix defs", read_file(prefixed / "pend_defs.hpp"),
+                           "#include \"xxlib.hpp\"", true) ||
+             !std::filesystem::exists(prefixed / "xxlib.hpp")) {
+    std::cerr << "[FAIL] -p xx library header name\n";
+    rc = 1;
+  }
+
+  std::filesystem::path dynonly = "generated/cpp/edges/dyn";
+  std::filesystem::remove_all(dynonly);
+  std::filesystem::create_directories(dynonly);
+  if (run_program(sdfast.string(), {"-lcpp", "-gd", pend.string(), "pend"},
+                  dynonly.string()) != 0) {
+    std::cerr << "[FAIL] -gd pend crashed or failed\n";
+    rc = 1;
+  } else if (!require_text("dyn-only", read_file(dynonly / "pend_dyn.cpp"),
+                           "#include \"pend_defs.hpp\"", true)) {
+    rc = 1;
+  }
+
+  std::filesystem::path hdr = "generated/cpp/edges/hdr";
+  std::filesystem::remove_all(hdr);
+  std::filesystem::create_directories(hdr);
+  if (run_program(sdfast.string(), {"-lcpp", "-gh", pend.string(), "pend"},
+                  hdr.string()) != 0) {
+    std::cerr << "[FAIL] -gh pend\n";
+    rc = 1;
+  } else {
+    std::string text = read_file(hdr / "pend_defs.hpp");
+    bool hdr_ok = true;
+    hdr_ok &= require_text("header-only", text, "struct sdgtopo_t", true);
+    hdr_ok &= require_text("header-only", text, "sdfast::Error err_{}", true);
+    hdr_ok &= require_text("header-only", text, "private:", true);
+    if (!hdr_ok || !std::filesystem::exists(hdr / "sdlib.hpp"))
+      rc = 1;
+  }
+
+  std::filesystem::path both = "generated/cpp/edges/both";
+  std::filesystem::remove_all(both);
+  std::filesystem::create_directories(both);
+  if (run_program(sdfast.string(),
+                  {"-lcpp", "-p", "aa", "-gh", pend.string(), "aa"},
+                  both.string()) != 0 ||
+      run_program(sdfast.string(),
+                  {"-lcpp", "-p", "bb", "-gh", pend.string(), "bb"},
+                  both.string()) != 0) {
+    std::cerr << "[FAIL] two prefixed headers\n";
+    rc = 1;
+  } else if (!write_file(both / "both.cpp",
+                         "#include \"aa_defs.hpp\"\n"
+                         "#include \"bb_defs.hpp\"\n"
+                         "int main() { return 0; }\n") ||
+             compile_generated_cpp(cxx, both.string(), {"both.cpp"}) != 0) {
+    std::cerr << "[FAIL] two prefixed headers redefinition\n";
+    rc = 1;
+  }
+
+  const char* weld_sd =
+      "gravity = 0 -9.8 0\n"
+      "body = block inb = $ground joint = weld\n"
+      "  mass = 1\n"
+      "  inertia = 1 1 1\n"
+      "  bodytojoint = 0 0 0\n";
+  std::filesystem::path weld = "generated/cpp/edges/weld";
+  std::filesystem::remove_all(weld);
+  std::filesystem::create_directories(weld);
+  if (!write_file(weld / "weld.sd", weld_sd) ||
+      run_program(sdfast.string(), {"-lcpp", "-ge", "weld.sd", "weld"},
+                  weld.string()) != 0) {
+    std::cerr << "[FAIL] weld model generation\n";
+    rc = 1;
+  } else if (compile_generated_cpp(cxx, weld.string(),
+                                   {"weld_dyn.cpp", "weld_sar.cpp",
+                                    "sdlib.cpp"}) != 0) {
+    std::cerr << "[FAIL] weld model C++20 compile\n";
+    rc = 1;
+  }
+
+  std::filesystem::path sph = "generated/cpp/edges/sphere";
+  std::filesystem::remove_all(sph);
+  std::filesystem::create_directories(sph);
+  if (run_program(sdfast.string(),
+                  {"-lcpp", "-ge", sphere.string(), "sphere"},
+                  sph.string()) != 0) {
+    std::cerr << "[FAIL] sphere generation\n";
+    rc = 1;
+  } else if (compile_generated_cpp(cxx, sph.string(),
+                                   {"sphere_dyn.cpp", "sphere_sar.cpp",
+                                    "sdlib.cpp"}) != 0) {
+    std::cerr << "[FAIL] sphere C++20 compile\n";
+    rc = 1;
+  }
+
+  if (rc == 0)
+    std::cout << "[PASS] cpp edge cases\n";
+  return rc;
+}
 
 int cpp_test() {
   std::filesystem::path source = SDFAST_SOURCE_DIR;
@@ -668,6 +816,7 @@ int cpp_test() {
       std::cout << "[PASS] " << label << "\n";
   }
   rc |= run_fbar_parity(source, sdfast);
+  rc |= cpp_edge_cases(source, sdfast, cxx);
   return rc;
 }
 

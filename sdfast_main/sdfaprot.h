@@ -239,6 +239,7 @@ extern CC_C void PRINT_SETPRESVAL(FILE* F, int routine, char* pname, char* vname
 extern CC_C void DECLARE_GLOBALS(FILE* F, int init);
 extern CC_C void emit_state_aliases(FILE* F);
 extern CC_C void emit_class_file_preamble(FILE* F);
+extern CC_C void emit_pending_class_layout(FILE* H);
 extern CC_C int lang_is_class(void);
 extern CC_C const char* lang_float_name(void);
 extern CC_C void cxx_span_view(char* dst, size_t n, const char* elem,
