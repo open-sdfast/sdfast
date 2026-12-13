@@ -70,6 +70,23 @@ static void expect_contains(const char* what, const char* text,
     }
 }
 
+/* fopen("w") stores CRLF on Windows. A definition's '{' is the first
+ * character of the next line for either ending. */
+static int brace_follows(const char* text, const char* signature)
+{
+    const char* at;
+
+    if (text == NULL || signature == NULL)
+        return 0;
+    at = strstr(text, signature);
+    if (at == NULL)
+        return 0;
+    at += strlen(signature);
+    if (*at == '\r')
+        at++;
+    return *at == '\n' && at[1] == '{';
+}
+
 static void expect_absent(const char* what, const char* text,
                           const char* needle)
 {
@@ -588,7 +605,8 @@ static void check_smoke_texts(const char* tag, const char* defs_name,
     expect_absent(tag, defs, "Pend::sd");
     expect_absent(tag, defs, "[[maybe_unused]]");
     expect_absent(tag, defs, "-Wunused-parameter");
-    expect_contains(tag, dyn, "void Pend::sdinit()\n{");
+    if (!brace_follows(dyn, "void Pend::sdinit()"))
+        fail_msg(tag, "'{' is not on the line after void Pend::sdinit()");
     expect_contains(tag, dyn, "Pend::sd");
     expect_contains(tag, dyn, "std::span<");
     expect_contains(tag, dyn, "Pend::kNq");
@@ -728,6 +746,14 @@ static void check_smoke(void)
 
 int main(void)
 {
+    expect_true("LF definition brace",
+                brace_follows("void Pend::sdinit()\n{", "void Pend::sdinit()"));
+    expect_true("CRLF definition brace",
+                brace_follows("void Pend::sdinit()\r\n{",
+                              "void Pend::sdinit()"));
+    expect_true("glued brace rejected",
+                !brace_follows("void Pend::sdinit(){", "void Pend::sdinit()"));
+
     check_table();
     check_declarations();
     check_smoke();
