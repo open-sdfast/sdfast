@@ -930,7 +930,10 @@ void PRINT_SDRHS(FILE *F,
     if (SysI.nu) {
         Index_t m;
         m = SysI.Const[0].Mindex;
-        CALL1("%Auaerr(curtim,q,u,udot,%Raerr%(%@d%))", m);
+        if (lang_is_class())
+            emit_user_constraint(F, "uaerr", "aerr", (int)m, 2);
+        else
+            CALL1("%Auaerr(curtim,q,u,udot,%Raerr%(%@d%))", m);
         for (i=m; i<m+SysI.nu; i++)
             SINDX(aerrx, i, VREF1(aerr,i));
     }

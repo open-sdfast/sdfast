@@ -26,15 +26,17 @@ unit that includes only that header. Both use the strict C17 warning set.
 The generated `.c` files are compiled as strict C17 (`-std=c17 -Wall
 -Wextra -Wpedantic -Werror`, or `cl /std:c17 /W4 /WX`).
 
-`ctest` runs five tests:
+`ctest` runs these tests:
 
 | Test | What it checks |
 | --- | --- |
 | `sdfast_selfcheck` | The comparator itself (last-digit pass, 1e-6 fail, token fail) |
 | `sdfast_golden` | C (`-lc`) and Fortran (`-lfortran`) for pend, fbar, and humpage, plus Order(N) fbar |
 | `sdfast_numeric` | Build and run fbar, C and Fortran, and compare the trajectory |
+| `sdfast_cpp` | C++20 generation against the C goldens, a strict compile, and fbar runs |
 | `sdfast_build` | The older compile-the-examples driver |
 | `sdfast_options` | Language and header messages (`-l`, `-gh`, the C default) |
+| `sdfast_lang_extensions` | The language table and the declaration printer |
 
 The example-compile test still builds every driver under `examples/`. Sphere is not executed: its driver reads stdin. The golden and numeric tests do not read those `.sd` files.
 
@@ -84,6 +86,63 @@ The test forces `LC_ALL=C` so a comma decimal locale cannot rewrite constants.
 - absolute floor `1e-4`
 
 The drivers only print about five or six digits (`%g` and `f12.5`). On Linux the C and Fortran listings differ by at most about `5e-6` absolute because of that rounding. This check is not a 15-digit lock; the golden source test is.
+
+## C++20
+
+`-lcpp` writes `{basename}_defs.hpp`, `{basename}_dyn.cpp`, and
+`{basename}_sar.cpp`. The library is problem-independent and is generated
+once. `-gl` or `-ge` writes both `{prefix}lib.hpp` and `{prefix}lib.cpp`
+(default `sdlib.hpp` and `sdlib.cpp`), the same pairing as `sdlib.c`. A
+model-only run does not write that header. `{basename}_defs.hpp` still
+`#include`s it; the header comes from the library run. `-p xx` names the
+pair `xxlib.hpp` and `xxlib.cpp`. There is no separate C++ golden tree.
+`sdfast_cpp` generates the same four models as the C golden test and
+compares the numerical code to those C files.
+
+C instance names now end in `_` (`sdgtopo_`, `sdgstate_`, `sdgerror_`),
+matching C++. The `#define` aliases are the same text in both languages
+(`#define q (sdgstate_.q_)`). Fortran does not use these names.
+
+C and C++ use the same block comments (`/* ... */`). The namespace
+close is `} /* namespace sdfast */`. Those comment tokens are compared,
+not stripped.
+
+What the comparator checks strictly, after the usual timestamp and path
+normalization:
+
+- each function body, token by token, including comments and numeric
+  literals
+- the `sdgtopo_` and `sdginput_` initializer values (the C++ constructor
+  against the C file-scope aggregates), comments included
+- the dyn-file field aliases
+- the info file
+
+What it rewrites before that compare, so those differences are not
+duplicated into a second golden:
+
+- `std::span<T, E>(std::span(name).subspan(off).data(), E)` becomes
+  `&name[off]`, which is what C prints for a `%R` argument, including
+  offset 0
+- `std::span<T, E>(std::span(name).data(), E)` becomes `name`, which is
+  what C prints for a whole object
+- `name.data()` becomes `name`
+- a `[this]` lambda passed to `sdroot`, `sdvinteg`, or `sdfinteg`
+  becomes the function it calls
+- `if (sduforce) sduforce(*this, ...)` becomes `sduforce(...)`
+- `#define` / `#undef` lines inside a function, and C's
+  `static double step` local (C++ keeps that value in the member `step_`)
+
+Signatures, class wrappers, `namespace sdfast`, `sdfast::Error&`, and the
+`std::function` callbacks are not part of that compare. The same test
+checks those directly in the header and compiles every generated C++ file
+as C++20 with `-Wall -Wextra -Wpedantic -Werror` (MSVC: `/std:c++20 /W4
+/WX /EHsc`).
+
+It then runs the four-bar model two ways. A C driver and a C++ driver,
+both built with the C++ compiler so the math library matches, print 40
+steps with `%.17g`. The text must match. A second C++ program steps two
+`Fbar` objects interleaved, one of them with `sduforce` set, and checks
+each against its own solo run.
 
 ## Regenerating the baselines
 

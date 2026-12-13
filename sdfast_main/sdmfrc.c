@@ -120,8 +120,11 @@ void COMPUTE_mfrc(FILE *F,
             PRINT_ASSN1(F, PRINTNAME(mfrcsym->umult_), i, 
                         INDX(multx, i+SysI.np+SysI.nlc));
         ISET("mfrcflg", 1);
-        efprintf(F, "%s%Auconsfrc(curtim,q,u,%s)%;\n", 
-                 Lang->proc_call,PRINTNAME(mfrcsym->umult_));
+        if (lang_is_class())
+            emit_user_mult(F, PRINTNAME(mfrcsym->umult_));
+        else
+            efprintf(F, "%s%Auconsfrc(curtim,q,u,%s)%;\n",
+                     Lang->proc_call,PRINTNAME(mfrcsym->umult_));
         ISET("mfrcflg", 0);
 
         for (i=0; i < SysI.n; i++) {

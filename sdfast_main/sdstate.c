@@ -409,8 +409,11 @@ Compute kinematic information and store it in sdgstate.\n\n");
      */
     if (SysI.nu) {
         Index_t m = SysI.Const[0].Mindex;
-        efprintf(F, "%s%Auperr(curtim,q,%sperr%(%@d%))%;\n", 
-                 Lang->proc_call, Lang->ref, m);
+        if (lang_is_class())
+            emit_user_constraint(F, "uperr", "perr", (int)m, 0);
+        else
+            efprintf(F, "%s%Auperr(curtim,q,%sperr%(%@d%))%;\n",
+                     Lang->proc_call, Lang->ref, m);
     }
 
     IF("uchg", EQ, "0")
@@ -529,8 +532,11 @@ Compute kinematic information and store it in sdgstate.\n\n");
      */
     if (SysI.nu) {
         Index_t m = SysI.Const[0].Mindex;
-        efprintf(F, "%s%Auverr(curtim,q,u,%sverr%(%@d%))%;\n", 
-                 Lang->proc_call, Lang->ref, m);
+        if (lang_is_class())
+            emit_user_constraint(F, "uverr", "verr", (int)m, 1);
+        else
+            efprintf(F, "%s%Auverr(curtim,q,u,%sverr%(%@d%))%;\n",
+                     Lang->proc_call, Lang->ref, m);
     }
 
     efprintf(F, "%{\nInitialize applied forces and torques to zero\n%}");

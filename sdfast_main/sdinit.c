@@ -73,11 +73,112 @@ static int check_perp(FILE *F,
  * Initializations can be suppressed by setting init to 0 in the call.  This
  * is used if the dyn file is being split into multiple files.
  */
+static void emit_class_ctor(FILE *F);
+
+void emit_class_file_preamble(FILE *F)
+{
+    if (!(Lang->flags & LANG_CLASS))
+        return;
+    efprintf(F, "using namespace sdfast;\n");
+    emit_err_forward_macros(F);
+}
+
+/* Nested private state, then the source-file aliases and constructor.
+ * Aux files (init == 0) only need the aliases: the header is already
+ * written and included.
+ *
+ * Symbol registration happens inside the struct pass. A dynamics run
+ * with no header still has to make that pass (the text is discarded)
+ * or later routines crash on unregistered names. A header-only run
+ * writes the same text from emit_pending_class_layout. */
+static int class_layout_done;
+
+static void write_class_layout(FILE *H)
+{
+    int saved = lexlev;
+
+    efprintf_reset_state();
+    lexlev = 0;
+    fprintf(H, "private:\n");
+    declare_sdgtopo_vars(H, DECL_STRUCT);
+    declare_sdginput_vars(H, DECL_STRUCT);
+    declare_sdgstate_vars(H, DECL_STRUCT);
+    declare_sdglhs_vars(H, DECL_STRUCT);
+    declare_sdgrhs_vars(H, DECL_STRUCT);
+    declare_sdgtemp_vars(H, DECL_STRUCT);
+    lexlev = 0;
+    efprintf(H, "    %Agtopo_t %Agtopo_;\n");
+    efprintf(H, "    %Aginput_t %Aginput_;\n");
+    efprintf(H, "    %Agstate_t %Agstate_{};\n");
+    efprintf(H, "    %Aglhs_t %Aglhs_{};\n");
+    efprintf(H, "    %Agrhs_t %Agrhs_{};\n");
+    efprintf(H, "    %Agtemp_t %Agtemp_{};\n");
+    fprintf(H, "    %s step_{};\n",
+            gSinglePrecision ? "float" : "double");
+    fprintf(H, "    sdfast::Error err_{};\n");
+    fprintf(H, "public:\n");
+    efprintf_reset_state();
+    lexlev = saved;
+    class_layout_done = 1;
+}
+
+void emit_pending_class_layout(FILE *H)
+{
+    if (!(Lang->flags & LANG_CLASS) || class_layout_done || !H)
+        return;
+    write_class_layout(H);
+}
+
+static void declare_class_state(FILE *F, int init)
+{
+    if (init && !class_layout_done) {
+        if (model_header) {
+            write_class_layout(model_header);
+        } else {
+            FILE *sink = tmpfile();
+            if (sink) {
+                write_class_layout(sink);
+                fclose(sink);
+            }
+        }
+    }
+
+    emit_class_file_preamble(F);
+    emit_state_aliases(F);
+    if (init)
+        emit_class_ctor(F);
+}
+
+/* sdgtopo_ and sdginput_ are the only members with non-zero initial
+ * values. The brace text is the same list the C file writes as an
+ * aggregate initializer. */
+static void emit_class_ctor(FILE *F)
+{
+    char *saved_b = Lang->initblk_b;
+    char *saved_e = Lang->initblk_e;
+    const char *cls = gClassName[0] ? gClassName : "Model";
+
+    Lang->initblk_b = "{\n%>";
+    Lang->initblk_e = "%<}";
+    efprintf(F, "\n%s::%s()\n    : %Agtopo_", cls, cls);
+    init_sdgtopo(F, DECL_GLOBAL);
+    efprintf(F, ",\n      %Aginput_");
+    init_sdginput(F, DECL_GLOBAL);
+    efprintf(F, "\n{\n}\n");
+    Lang->initblk_b = saved_b;
+    Lang->initblk_e = saved_e;
+}
+
 void DECLARE_GLOBALS(FILE *F,
                 int  init)
 {
     int nosym = (init ? 0 : DECL_NODSYM);
     int extglo = (init ? DECL_GLOBAL : DECL_EXTERN);
+
+    if (Lang->flags & LANG_CLASS) {
+        declare_class_state(F, init);
+        return;
+    }
 
     /* the internal sd/calc symbols will be defined here for languages
        which don't have common.  Don't reinitialize the global symbols

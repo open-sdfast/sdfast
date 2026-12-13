@@ -804,6 +804,27 @@ int test_sdfast_example(const test_program& t,
   return EXIT_SUCCESS;
 }
 
+int compile_generated_cpp(const std::string& compiler,
+                          const std::string& workdir,
+                          const std::vector<std::string>& sources) {
+  for (const std::string& src : sources) {
+    std::vector<std::string> args;
+    const std::string obj = generated_object(compiler, src);
+    if (compiler_is_msvc(compiler)) {
+      args = {"/nologo", "/std:c++20", "/EHsc", "/W4", "/WX", "/TP", "/c",
+              "/Fo" + obj, src};
+    } else {
+      args = {"-std=c++20", "-Wall", "-Wextra", "-Wpedantic", "-Werror",
+              "-c", src, "-o", obj};
+    }
+    if (run_program(compiler, args, workdir) != EXIT_SUCCESS) {
+      std::cerr << "strict C++20 compile failed: " << src << "\n";
+      return EXIT_FAILURE;
+    }
+  }
+  return EXIT_SUCCESS;
+}
+
 int compile_generated_c(const std::string& compiler,
                         const std::string& workdir,
                         const std::vector<std::string>& sources) {

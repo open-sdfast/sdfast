@@ -28,6 +28,204 @@
 #include "sderror.h"
 #include "../calc/gencode.h"
 
+/* C++ call helpers. The C path keeps the original CALL text. A span view
+ * is one expression so the golden normalizer can turn it back into the
+ * C argument (the name, or &name[offset]). */
+
+static const char* cxx_const_float(void)
+{
+    return gSinglePrecision ? "const float" : "const double";
+}
+
+static void emit_user_call(FILE* F, const char* stem, const char* args)
+{
+    char buf[1600];
+
+    snprintf(buf, sizeof buf, "if (%s%s)\n    %s%s(*this, %s)",
+             gPrefix, stem, gPrefix, stem, args);
+    cxx_emit_stmt(F, buf);
+}
+
+/* Zero counts are stored as 1-element arrays. The span extent is the
+ * constexpr token only when that token equals the stored size. */
+static void stored_extent(char* dst, size_t n, int count, const char* token)
+{
+    if (count >= 1)
+        snprintf(dst, n, "%s", token);
+    else
+        snprintf(dst, n, "1");
+}
+
+/* q is always the whole object in the C text. u_address means C
+ * prints &uname[uoff] (%R); otherwise C prints the bare name.
+ * qext/uext are kNq/kNu for callbacks. sdstate uses the stored size
+ * so a zero count still matches the 1-element parameter. */
+static void fill_qu(char* qspan, size_t nq, char* uspan, size_t nu,
+                    const char* qtype, const char* utype,
+                    const char* qname, int qoff, const char* qext,
+                    const char* uname, int uoff, int u_address,
+                    const char* uext)
+{
+    if (qoff)
+        cxx_span_view(qspan, nq, qtype, qname, qoff, qext);
+    else
+        cxx_span_rebind(qspan, nq, qtype, qname, qext);
+    if (u_address)
+        cxx_span_view(uspan, nu, utype, uname, uoff, uext);
+    else
+        cxx_span_rebind(uspan, nu, utype, uname, uext);
+}
+
+static void emit_state_call(FILE* F, const char* time_expr,
+                            const char* qname, int qoff,
+                            const char* uname, int uoff, int u_address)
+{
+    char qspan[220], uspan[220], buf[700], qext[16], uext[16];
+    const char* t = lang_float_name();
+
+    stored_extent(qext, sizeof qext, SysI.nq, "kNq");
+    stored_extent(uext, sizeof uext, SysI.s, "kNu");
+    fill_qu(qspan, sizeof qspan, uspan, sizeof uspan, t, t,
+            qname, qoff, qext, uname, uoff, u_address, uext);
+    snprintf(buf, sizeof buf, "%sstate(%s, %s, %s)",
+             gPrefix, time_expr, qspan, uspan);
+    cxx_emit_stmt(F, buf);
+}
+
+static void emit_motion_call(FILE* F, const char* time_expr,
+                             const char* qname, int qoff,
+                             const char* uname, int uoff, int u_address)
+{
+    char qspan[220], uspan[220], args[520];
+
+    fill_qu(qspan, sizeof qspan, uspan, sizeof uspan,
+            cxx_const_float(), lang_float_name(),
+            qname, qoff, "kNq", uname, uoff, u_address, "kNu");
+    snprintf(args, sizeof args, "%s, %s, %s", time_expr, qspan, uspan);
+    emit_user_call(F, "umotion", args);
+}
+
+static void emit_force_call(FILE* F, const char* time_expr,
+                            const char* qname, int qoff,
+                            const char* uname, int uoff, int u_address)
+{
+    char qspan[220], uspan[220], args[520];
+
+    fill_qu(qspan, sizeof qspan, uspan, sizeof uspan,
+            cxx_const_float(), cxx_const_float(),
+            qname, qoff, "kNq", uname, uoff, u_address, "kNu");
+    snprintf(args, sizeof args, "%s, %s, %s", time_expr, qspan, uspan);
+    emit_user_call(F, "uforce", args);
+}
+
+static void emit_deriv_call(FILE* F, const char* qname, int qoff,
+                            const char* uname, int uoff)
+{
+    char qspan[220], uspan[220], buf[700], qext[16], uext[16];
+    const char* t = lang_float_name();
+
+    /* qdot is the whole object. The u argument is always &name[off].
+     * Extents follow the stored parameter size, not a zero constexpr. */
+    stored_extent(qext, sizeof qext, SysI.nq, "kNq");
+    stored_extent(uext, sizeof uext, SysI.s, "kNu");
+    if (qoff)
+        cxx_span_view(qspan, sizeof qspan, t, qname, qoff, qext);
+    else
+        cxx_span_rebind(qspan, sizeof qspan, t, qname, qext);
+    cxx_span_view(uspan, sizeof uspan, t, uname, uoff, uext);
+    snprintf(buf, sizeof buf, "%sderiv(%s, %s)", gPrefix, qspan, uspan);
+    cxx_emit_stmt(F, buf);
+}
+
+static void emit_cons_call(FILE* F, const char* fn, const char* name,
+                           int off, int address)
+{
+    char e[220], buf[400], ext[32];
+
+    stored_extent(ext, sizeof ext, SysI.nc, "kNc");
+    if (address)
+        cxx_span_view(e, sizeof e, lang_float_name(), name, off, ext);
+    else
+        cxx_span_rebind(e, sizeof e, lang_float_name(), name, ext);
+    snprintf(buf, sizeof buf, "%s%s(%s)", gPrefix, fn, e);
+    cxx_emit_stmt(F, buf);
+}
+
+/* st2ang(st, stang) / ang2st(stang, st). Extents are the numeric sizes
+ * of those parameters (nq1 and s1), which are 1 when the real count is 0. */
+static void emit_st_convert(FILE* F, const char* fn,
+                            const char* aname, int aoff, int aext,
+                            const char* bname, int boff, int bext)
+{
+    char a[220], b[220], ae[16], be[16], buf[520];
+    const char* t = lang_float_name();
+
+    snprintf(ae, sizeof ae, "%d", aext);
+    snprintf(be, sizeof be, "%d", bext);
+    /* C passes both names whole (no %R), even when the span is larger. */
+    if (aoff)
+        cxx_span_view(a, sizeof a, t, aname, aoff, ae);
+    else
+        cxx_span_rebind(a, sizeof a, t, aname, ae);
+    if (boff)
+        cxx_span_view(b, sizeof b, t, bname, boff, be);
+    else
+        cxx_span_rebind(b, sizeof b, t, bname, be);
+    snprintf(buf, sizeof buf, "%s%s(%s, %s)", gPrefix, fn, a, b);
+    cxx_emit_stmt(F, buf);
+}
+
+static void emit_root_call(FILE* F, const char* func,
+                           const char* vars_ext, const char* param_ext,
+                           const char* resid_ext, const char* vars_ptr,
+                           const char* resid_ptr, int nfunc, int nvar,
+                           int ndes, const char* rtol)
+{
+    char lam[900], buf[1500];
+    const char* t = lang_float_name();
+
+    snprintf(lam, sizeof lam,
+             "[this](%s* vars, %s* param, %s* resid) {\n"
+             "        %s%s(std::span<%s, %s>(vars, %s),"
+             " std::span<%s, %s>(param, %s),"
+             " std::span<%s, %s>(resid, %s)); }",
+             t, t, t,
+             gPrefix, func, t, vars_ext, vars_ext,
+             t, param_ext, param_ext,
+             t, resid_ext, resid_ext);
+    snprintf(buf, sizeof buf,
+             "%sroot(%s, %s, param, %d, %d, %d, lock.data(), %s, tol,"
+             " maxevals, jw, dw, rw, iw, %s, fcnt, &rooterr)",
+             gPrefix, lam, vars_ptr, nfunc, nvar, ndes, rtol, resid_ptr);
+    cxx_emit_stmt(F, buf);
+}
+
+static void emit_integ_call(FILE* F, int nstate, int fixed)
+{
+    char lam[800], buf[1400], ns[16];
+    const char* t = lang_float_name();
+
+    snprintf(ns, sizeof ns, "%d", nstate);
+    snprintf(lam, sizeof lam,
+             "[this](%s time, %s* state, %s* dstate, %s* param, int* status) {\n"
+             "        %smotfunc(time, std::span<%s, %s>(state, %s),"
+             " std::span<%s, %s>(dstate, %s),"
+             " std::span<%s, 1>(param, 1), status); }",
+             t, t, t, t,
+             gPrefix, t, ns, ns, t, ns, ns, t);
+    if (fixed)
+        snprintf(buf, sizeof buf,
+                 "%sfinteg(%s, &ttime, state.data(), dstate.data(), param,"
+                 " dt, %d, work, errest, &ferr)",
+                 gPrefix, lam, nstate);
+    else
+        snprintf(buf, sizeof buf,
+                 "%svinteg(%s, &ttime, state.data(), dstate.data(), param,"
+                 " dt, &step, %d, tol, work, &vintgerr, &which)",
+                 gPrefix, lam, nstate);
+    cxx_emit_stmt(F, buf);
+}
+
 /* This routine generates code to file F which raises an error if
  * the time returned by sdgentime() is different from the gGenerateTime
  * at which the current routine was built.
@@ -331,11 +529,17 @@ PRINT_SDPOSFUNC(FILE *F)
     ENDFOR("100");
 
     CALL("%Aang2st(vars,pos)");
-    esprintf(callstr, "%Astate(param%(%@d%),pos,vel)", 0);
-    CALL(callstr);
-    if (SysI.np) {
-        esprintf(callstr, "%Aumotion(param%(%@d%),pos,vel)", 0);
+    if (lang_is_class()) {
+        emit_state_call(F, "param[0]", "pos", 0, "vel", 0, 0);
+        if (SysI.np)
+            emit_motion_call(F, "param[0]", "pos", 0, "vel", 0, 0);
+    } else {
+        esprintf(callstr, "%Astate(param%(%@d%),pos,vel)", 0);
         CALL(callstr);
+        if (SysI.np) {
+            esprintf(callstr, "%Aumotion(param%(%@d%),pos,vel)", 0);
+            CALL(callstr);
+        }
     }
     CALL("%Aperr(resid)");
 
@@ -359,11 +563,19 @@ PRINT_SDPOSFUNC(FILE *F)
     efprintf(F, Lang->proc_dend);
     efprintf(F, Lang->proc_sbegin);
 
-    esprintf(callstr, "%Astate(param%(%@d%),param,vars)", SysI.nq);
-    CALL(callstr);
-    if (SysI.np) {
-        esprintf(callstr, "%Aumotion(param%(%@d%),param,vars)", SysI.nq);
+    if (lang_is_class()) {
+        char when[32];
+        snprintf(when, sizeof when, "param[%d]", SysI.nq);
+        emit_state_call(F, when, "param", 0, "vars", 0, 0);
+        if (SysI.np)
+            emit_motion_call(F, when, "param", 0, "vars", 0, 0);
+    } else {
+        esprintf(callstr, "%Astate(param%(%@d%),param,vars)", SysI.nq);
         CALL(callstr);
+        if (SysI.np) {
+            esprintf(callstr, "%Aumotion(param%(%@d%),param,vars)", SysI.nq);
+            CALL(callstr);
+        }
     }
     CALL("%Averr(resid)");
 
@@ -394,17 +606,28 @@ PRINT_SDPOSFUNC(FILE *F)
     efprintf(F, Lang->proc_sbegin);
 
     CALL("%Aang2st(vars,pos)");
-    esprintf(callstr, "%Astate(param%(%@d%),pos,param)", SysI.s);
-    CALL(callstr);
-    if (SysI.np) {
-        esprintf(callstr, "%Aumotion(param%(%@d%),pos,param)", SysI.s);
+    if (lang_is_class()) {
+        char when[32];
+        snprintf(when, sizeof when, "param[%d]", SysI.s);
+        emit_state_call(F, when, "pos", 0, "param", 0, 0);
+        if (SysI.np)
+            emit_motion_call(F, when, "pos", 0, "param", 0, 0);
+        emit_force_call(F, when, "pos", 0, "param", 0, 0);
+        emit_cons_call(F, "perr", "resid", 0, 0);
+        emit_deriv_call(F, "qdotdum", 0, "resid", SysI.nc);
+    } else {
+        esprintf(callstr, "%Astate(param%(%@d%),pos,param)", SysI.s);
+        CALL(callstr);
+        if (SysI.np) {
+            esprintf(callstr, "%Aumotion(param%(%@d%),pos,param)", SysI.s);
+            CALL(callstr);
+        }
+        esprintf(callstr, "%Auforce(param%(%@d%),pos,param)", SysI.s);
+        CALL(callstr);
+        CALL("%Aperr(resid)");
+        esprintf(callstr, "%Aderiv(qdotdum,%%Rresid%(%@d%))", SysI.nc);
         CALL(callstr);
     }
-    esprintf(callstr, "%Auforce(param%(%@d%),pos,param)", SysI.s);
-    CALL(callstr);
-    CALL("%Aperr(resid)");
-    esprintf(callstr, "%Aderiv(qdotdum,%%Rresid%(%@d%))", SysI.nc);
-    CALL(callstr);
 
     efprintf(F, Lang->proc_end);
 
@@ -431,21 +654,35 @@ PRINT_SDPOSFUNC(FILE *F)
     efprintf(F, Lang->proc_dend);
     efprintf(F, Lang->proc_sbegin);
 
-    CALL("%Aang2st(vars,pos)");
-    esprintf(callstr, "%Astate(param%(%@d%),pos,%%Rvars%(%@d%))", 0, SysI.s);
-    CALL(callstr);
-    if (SysI.np) {
-        esprintf(callstr, 
-                 "%Aumotion(param%(%@d%),pos,%%Rvars%(%@d%))", 0,SysI.s);
+    if (lang_is_class())
+        emit_st_convert(F, "ang2st", "vars", 0, s1, "pos", 0,
+                        SysI.nq ? SysI.nq : 1);
+    else
+        CALL("%Aang2st(vars,pos)");
+    if (lang_is_class()) {
+        emit_state_call(F, "param[0]", "pos", 0, "vars", SysI.s, 1);
+        if (SysI.np)
+            emit_motion_call(F, "param[0]", "pos", 0, "vars", SysI.s, 1);
+        emit_force_call(F, "param[0]", "pos", 0, "vars", SysI.s, 1);
+        emit_cons_call(F, "perr", "resid", 0, 0);
+        emit_cons_call(F, "verr", "resid", SysI.nc, 1);
+        emit_deriv_call(F, "qdotdum", 0, "resid", 2*SysI.nc);
+    } else {
+        esprintf(callstr, "%Astate(param%(%@d%),pos,%%Rvars%(%@d%))", 0, SysI.s);
+        CALL(callstr);
+        if (SysI.np) {
+            esprintf(callstr,
+                     "%Aumotion(param%(%@d%),pos,%%Rvars%(%@d%))", 0,SysI.s);
+            CALL(callstr);
+        }
+        esprintf(callstr, "%Auforce(param%(%@d%),pos,%%Rvars%(%@d%))", 0, SysI.s);
+        CALL(callstr);
+        CALL("%Aperr(resid)");
+        esprintf(callstr, "%Averr(%%Rresid%(%@d%))", SysI.nc);
+        CALL(callstr);
+        esprintf(callstr, "%Aderiv(qdotdum,%%Rresid%(%@d%))", 2*SysI.nc);
         CALL(callstr);
     }
-    esprintf(callstr, "%Auforce(param%(%@d%),pos,%%Rvars%(%@d%))", 0, SysI.s);
-    CALL(callstr);
-    CALL("%Aperr(resid)");
-    esprintf(callstr, "%Averr(%%Rresid%(%@d%))", SysI.nc);
-    CALL(callstr);
-    esprintf(callstr, "%Aderiv(qdotdum,%%Rresid%(%@d%))", 2*SysI.nc);
-    CALL(callstr);
 
     efprintf(F, Lang->proc_end);
 
@@ -477,16 +714,24 @@ PRINT_SDPOSFUNC(FILE *F)
 
     efprintf(F, Lang->proc_sbegin);
 
-    esprintf(callstr, "%Astate(time,state,%%Rstate%(%@d%))", SysI.nq);
-    CALL(callstr);
-    if (SysI.np) {
-        esprintf(callstr, "%Aumotion(time,state,%%Rstate%(%@d%))", SysI.nq);
+    if (lang_is_class()) {
+        emit_state_call(F, "time", "state", 0, "state", SysI.nq, 1);
+        if (SysI.np)
+            emit_motion_call(F, "time", "state", 0, "state", SysI.nq, 1);
+        emit_force_call(F, "time", "state", 0, "state", SysI.nq, 1);
+        emit_deriv_call(F, "dstate", 0, "dstate", SysI.nq);
+    } else {
+        esprintf(callstr, "%Astate(time,state,%%Rstate%(%@d%))", SysI.nq);
+        CALL(callstr);
+        if (SysI.np) {
+            esprintf(callstr, "%Aumotion(time,state,%%Rstate%(%@d%))", SysI.nq);
+            CALL(callstr);
+        }
+        esprintf(callstr, "%Auforce(time,state,%%Rstate%(%@d%))", SysI.nq);
+        CALL(callstr);
+        esprintf(callstr, "%Aderiv(dstate,%%Rdstate%(%@d%))", SysI.nq);
         CALL(callstr);
     }
-    esprintf(callstr, "%Auforce(time,state,%%Rstate%(%@d%))", SysI.nq);
-    CALL(callstr);
-    esprintf(callstr, "%Aderiv(dstate,%%Rdstate%(%@d%))", SysI.nq);
-    CALL(callstr);
 
     if (SysI.nc) {
         SETREF("status", "1"); /* assume constraints violated */
@@ -636,13 +881,27 @@ PRINT_SDANAL(FILE *F)
     chkgentime(F, ROU_sdassemble);
 
     efprintf(F, "param%(%@d%)%=time%;\n", 0);
-    if (SysI.nb)
-        CALL("%Ast2ang(state,state)");
+    if (SysI.nb) {
+        if (lang_is_class())
+            emit_st_convert(F, "st2ang", "state", 0, SysI.nq ? SysI.nq : 1,
+                            "state", 0, s1);
+        else
+            CALL("%Ast2ang(state,state)");
+    }
     if (SysI.nc) {
-        esprintf(callstr, 
-        "%Aroot(%Aposfunc,state,param,%d,%d,0,lock,tol,tol,maxevals,%%&\
+        if (lang_is_class()) {
+            char vext[16], rext[32];
+            snprintf(vext, sizeof vext, "%d", s1);
+            stored_extent(rext, sizeof rext, SysI.nc, "kNc");
+            emit_root_call(F, "posfunc", vext, "1", rext,
+                           "state.data()", "perrs",
+                           nfunc, nvar, 0, "tol");
+        } else {
+            esprintf(callstr,
+            "%Aroot(%Aposfunc,state,param,%d,%d,0,lock,tol,tol,maxevals,%%&\
 jw,dw,rw,iw,perrs,fcnt,%%Rrooterr)",nfunc,nvar);
-        CALL(callstr);
+            CALL(callstr);
+        }
     } else {
         SETREF("err", ERR_OK);
         SETREF("fcnt", "0");
@@ -650,10 +909,22 @@ jw,dw,rw,iw,perrs,fcnt,%%Rrooterr)",nfunc,nvar);
 
     /* make sure the last call to sdstate() was made with the correct
        state */
-    CALL("%Aposfunc(state,param,perrs)");
+    if (lang_is_class()) {
+        char v[240], buf[400], vext[16];
+        snprintf(vext, sizeof vext, "%d", s1);
+        cxx_span_rebind(v, sizeof v, lang_float_name(), "state", vext);
+        snprintf(buf, sizeof buf, "%sposfunc(%s, param, perrs)", gPrefix, v);
+        cxx_emit_stmt(F, buf);
+    } else
+        CALL("%Aposfunc(state,param,perrs)");
     INCREF("fcnt", "1");
-    if (SysI.nb)
-        CALL("%Aang2st(state,state)");
+    if (SysI.nb) {
+        if (lang_is_class())
+            emit_st_convert(F, "ang2st", "state", 0, s1,
+                            "state", 0, SysI.nq ? SysI.nq : 1);
+        else
+            CALL("%Aang2st(state,state)");
+    }
         
     if (SysI.nc) {
         IF ("rooterr", EQ, ERR_OK)
@@ -714,10 +985,20 @@ jw,dw,rw,iw,perrs,fcnt,%%Rrooterr)",nfunc,nvar);
     efprintf(F, "param%(%@d%)%=time%;\n",SysI.nq);
                                    
     if (SysI.nc) {
-        esprintf(callstr, 
+        if (lang_is_class()) {
+            char vext[16], pext[16], rext[32], vptr[32];
+            snprintf(vext, sizeof vext, "%d", s1);
+            snprintf(pext, sizeof pext, "%d", SysI.nq + 1);
+            stored_extent(rext, sizeof rext, SysI.nc, "kNc");
+            snprintf(vptr, sizeof vptr, "&state[%d]", SysI.nq);
+            emit_root_call(F, "velfunc", vext, pext, rext,
+                           vptr, "verrs", nfunc, nvar, 0, "tol");
+        } else {
+            esprintf(callstr,
 "%Aroot(%Avelfunc,%%Rstate%(%@d%),param,%d,%d,0,lock,tol,tol,maxevals,%%&\
 jw,dw,rw,iw,verrs,fcnt,%%Rrooterr)",SysI.nq,nfunc,nvar);
-        CALL(callstr);
+            CALL(callstr);
+        }
     } else {
         SETREF("err", ERR_OK);
         SETREF("fcnt", "0");
@@ -725,8 +1006,16 @@ jw,dw,rw,iw,verrs,fcnt,%%Rrooterr)",SysI.nq,nfunc,nvar);
 
     /* make sure the last call to sdstate() was made with the correct
        state */
-    esprintf(callstr,"%Avelfunc(%%Rstate%(%@d%),param,verrs)", SysI.nq);
-    CALL(callstr);
+    if (lang_is_class()) {
+        char v[240], buf[400], vext[16];
+        snprintf(vext, sizeof vext, "%d", s1);
+        cxx_span_view(v, sizeof v, lang_float_name(), "state", SysI.nq, vext);
+        snprintf(buf, sizeof buf, "%svelfunc(%s, param, verrs)", gPrefix, v);
+        cxx_emit_stmt(F, buf);
+    } else {
+        esprintf(callstr,"%Avelfunc(%%Rstate%(%@d%),param,verrs)", SysI.nq);
+        CALL(callstr);
+    }
     INCREF("fcnt", "1");
         
     if (SysI.nc) {
@@ -787,18 +1076,44 @@ jw,dw,rw,iw,verrs,fcnt,%%Rrooterr)",SysI.nq,nfunc,nvar);
       efprintf(F, "param%(i%)%=state%(%d+i%)%;\n", SysI.nq);
     ENDFOR("100");
     efprintf(F, "param%(%@d%)%=time%;\n", SysI.s);
-    if (SysI.nb)
-        CALL("%Ast2ang(state,state)");
-    esprintf(callstr, 
-    "%Aroot(%Astatfunc,state,param,%d,%d,%d,lock,%%&ctol,tol,maxevals,\
+    if (SysI.nb) {
+        if (lang_is_class())
+            emit_st_convert(F, "st2ang", "state", 0, SysI.nq ? SysI.nq : 1,
+                            "state", 0, s1);
+        else
+            CALL("%Ast2ang(state,state)");
+    }
+    if (lang_is_class()) {
+        char vext[16], pext[16], rext[16];
+        snprintf(vext, sizeof vext, "%d", s1);
+        snprintf(pext, sizeof pext, "%d", SysI.s + 1);
+        snprintf(rext, sizeof rext, "%d", SysI.nc + s1);
+        emit_root_call(F, "statfunc", vext, pext, rext,
+                       "state.data()", "resid", nfunc, nvar, ndes, "ctol");
+    } else {
+        esprintf(callstr,
+        "%Aroot(%Astatfunc,state,param,%d,%d,%d,lock,%%&ctol,tol,maxevals,\
 jw,dw,rw,iw,resid,fcnt,%%Rrooterr)",nfunc,nvar,ndes);
-    CALL(callstr);
+        CALL(callstr);
+    }
     /* make sure last calls to sdstate() and sdderiv() were done on the
        correct state */
-    CALL("%Astatfunc(state,param,resid)");
+    if (lang_is_class()) {
+        char v[240], buf[400], vext[16];
+        snprintf(vext, sizeof vext, "%d", s1);
+        cxx_span_rebind(v, sizeof v, lang_float_name(), "state", vext);
+        snprintf(buf, sizeof buf, "%sstatfunc(%s, param, resid)", gPrefix, v);
+        cxx_emit_stmt(F, buf);
+    } else
+        CALL("%Astatfunc(state,param,resid)");
     INCREF("fcnt","1");
-    if (SysI.nb)
-        CALL("%Aang2st(state,state)");
+    if (SysI.nb) {
+        if (lang_is_class())
+            emit_st_convert(F, "ang2st", "state", 0, s1,
+                            "state", 0, SysI.nq ? SysI.nq : 1);
+        else
+            CALL("%Aang2st(state,state)");
+    }
     
     IF ("rooterr", EQ, ERR_OK)
     THEN SETREF("err", ERR_OK);
@@ -862,22 +1177,52 @@ jw,dw,rw,iw,resid,fcnt,%%Rrooterr)",nfunc,nvar,ndes);
      * would be a gap of `nb' elements between the q's and the u's.
      */
     if (SysI.nb) {
-        CALL("%Ast2ang(state,vars)");
+        if (lang_is_class())
+            emit_st_convert(F, "st2ang", "state", 0, SysI.nq ? SysI.nq : 1,
+                            "vars", 0, s1);
+        else
+            CALL("%Ast2ang(state,vars)");
         FORCNT("100", "i", numu);
           efprintf(F, "vars%(%d+i%)%=state%(%d+i%)%;\n", SysI.s,SysI.nq);
         ENDFOR("100");
     }
-    esprintf(callstr, 
-    "%Aroot(%Astdyfunc,%s,param,%d,%d,%d,lock,%%&ctol,tol,maxevals,\
+    if (lang_is_class()) {
+        char vext[16], rext[16], vptr[32];
+        snprintf(vext, sizeof vext, "%d", 2 * s1);
+        snprintf(rext, sizeof rext, "%d", 2 * SysI.nc + s1);
+        /* vars is a local array and decays; state is a span. */
+        if (!SysI.nb)
+            snprintf(vptr, sizeof vptr, "state.data()");
+        else
+            snprintf(vptr, sizeof vptr, "vars");
+        emit_root_call(F, "stdyfunc", vext, "1", rext,
+                       vptr, "resid", nfunc, nvar, ndes, "ctol");
+    } else {
+        esprintf(callstr,
+        "%Aroot(%Astdyfunc,%s,param,%d,%d,%d,lock,%%&ctol,tol,maxevals,\
 jw,dw,rw,iw,resid,fcnt,%%Rrooterr)",SysI.nb ? "vars":"state", nfunc,nvar,ndes);
-    CALL(callstr);
+        CALL(callstr);
+    }
     /* make sure last calls to sdstate() and sdderiv() were done on the
        correct state */
-    esprintf(callstr,"%Astdyfunc(%s,param,resid)",SysI.nb?"vars":"state");
-    CALL(callstr);
+    if (lang_is_class()) {
+        char v[240], buf[400], vext[16];
+        const char* src = SysI.nb ? "vars" : "state";
+        snprintf(vext, sizeof vext, "%d", 2 * s1);
+        cxx_span_rebind(v, sizeof v, lang_float_name(), src, vext);
+        snprintf(buf, sizeof buf, "%sstdyfunc(%s, param, resid)", gPrefix, v);
+        cxx_emit_stmt(F, buf);
+    } else {
+        esprintf(callstr,"%Astdyfunc(%s,param,resid)",SysI.nb?"vars":"state");
+        CALL(callstr);
+    }
     INCREF("fcnt","1");
     if (SysI.nb) {
-        CALL("%Aang2st(vars,state)");
+        if (lang_is_class())
+            emit_st_convert(F, "ang2st", "vars", 0, s1,
+                            "state", 0, SysI.nq ? SysI.nq : 1);
+        else
+            CALL("%Aang2st(vars,state)");
         FORCNT("200", "i", numu);
           efprintf(F, "state%(%d+i%)%=vars%(%d+i%)%;\n", SysI.nq,SysI.s);
         ENDFOR("200");
@@ -915,9 +1260,10 @@ jw,dw,rw,iw,resid,fcnt,%%Rrooterr)",SysI.nb ? "vars":"state", nfunc,nvar,ndes);
       0);
     efprintf(F, Lang->proc_dbegin);
  
-    declare_vars(F, DECL_STATIC, 
-      VT_REAL, "step", /* also see below for Fortran hack */
-      0);
+    if (!(Lang->flags & LANG_CLASS))
+        declare_vars(F, DECL_STATIC,
+          VT_REAL, "step", /* also see below for Fortran hack */
+          0);
     declare_vars(F, 0, 
       VT_ARRAY,                 "work", 6*nfunc, 0,
       VT_REAL,                 "ttime",
@@ -953,10 +1299,14 @@ jw,dw,rw,iw,resid,fcnt,%%Rrooterr)",SysI.nb ? "vars":"state", nfunc,nvar,ndes);
       SET("step", "dt");
     ENDIF;
 
-    esprintf(callstr, 
-       "%Avinteg(%Amotfunc,%%Rttime,state,dstate,param,dt,%%Rstep,%d,tol,%%&\
+    if (lang_is_class())
+        emit_integ_call(F, nfunc, 0);
+    else {
+        esprintf(callstr,
+           "%Avinteg(%Amotfunc,%%Rttime,state,dstate,param,dt,%%Rstep,%d,tol,%%&\
 work,%%Rvintgerr,%%Rwhich)",nfunc);
-    CALL(callstr);
+        CALL(callstr);
+    }
     SETREF("time", "ttime");
 
     /* This works because there is only one thing which causes sdmotfunc()
@@ -1016,10 +1366,14 @@ work,%%Rvintgerr,%%Rwhich)",nfunc);
       SETREF("flag", "0");
     ENDIF;
 
-    esprintf(callstr, 
-        "%Afinteg(%Amotfunc,%%Rttime,state,dstate,param,dt,%d,%%&\
+    if (lang_is_class())
+        emit_integ_call(F, nfunc, 1);
+    else {
+        esprintf(callstr,
+            "%Afinteg(%Amotfunc,%%Rttime,state,dstate,param,dt,%d,%%&\
 work,errest,%%Rferr)", nfunc);
-    CALL(callstr);
+        CALL(callstr);
+    }
     IF("ferr", NE, ERR_OK);
       THEN SETREF("err", ERR_FMOTION_VIOLCONST);
     ENDIF;

@@ -713,16 +713,28 @@ void declare_sys_types(FILE *F,
       NULL);
 
     /* constexpr names for 1D spans. C ignores these. The token matches
-     * the stem passed to const_int_decl (kNq, kNu, ...). */
-    sys->type_Arr_n.extent = "kNbod";
-    sys->type_Arr_nj.extent = "kNjnt";
-    sys->type_Arr_s.extent = "kNu";
-    sys->type_Arr_nq.extent = "kNq";
-    sys->type_Arr_nl.extent = "kNloop";
-    sys->type_Arr_nlq.extent = "kNlq";
-    sys->type_Arr_sl.extent = "kNlu";
-    sys->type_Arr_nc.extent = "kNc";
-    sys->type_Arr_nxc.extent = "kNxc";
+     * the stem passed to const_int_decl (kNq, kNu, ...).
+     * A zero count is stored as a 1-element array so C can declare it.
+     * The span extent has to be that stored size, not the constexpr 0,
+     * or the array will not convert. */
+    if (sys->n >= 1)
+        sys->type_Arr_n.extent = "kNbod";
+    if (sys->nj >= 1)
+        sys->type_Arr_nj.extent = "kNjnt";
+    if (sys->s >= 1)
+        sys->type_Arr_s.extent = "kNu";
+    if (sys->nq >= 1)
+        sys->type_Arr_nq.extent = "kNq";
+    if (sys->nl >= 1)
+        sys->type_Arr_nl.extent = "kNloop";
+    if (sys->nlq >= 1)
+        sys->type_Arr_nlq.extent = "kNlq";
+    if (sys->sl >= 1)
+        sys->type_Arr_sl.extent = "kNlu";
+    if (sys->nc >= 1)
+        sys->type_Arr_nc.extent = "kNc";
+    if (sys->nxc >= 1)
+        sys->type_Arr_nxc.extent = "kNxc";
 }
 
 /*

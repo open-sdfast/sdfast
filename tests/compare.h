@@ -60,6 +60,18 @@ bool compare_number_lists(const std::vector<double>& actual,
 
 int comparator_self_check();
 
+// C++20 output against an ANSI C golden. Both languages generate the
+// same numerical code and the same /* */ comments. This rewrites the
+// structural differences (span rebinds, lambdas, callback guards,
+// .data(), the analysis step local) and then token-compares each
+// function body, comments included. When check_initializers is set, the
+// constructor's sdgtopo_/sdginput_ values and the #define field aliases
+// are compared too. Signatures, headers, and the sdfast::Error plumbing
+// are not part of this compare.
+bool compare_cpp_to_c(const std::string& cpp, const std::string& c,
+                      const CompareOptions& opt, std::string& report,
+                      bool check_initializers);
+
 // Compare two already-normalized files. Exit status 0 on match.
 int compare_path_files(const std::filesystem::path& actual,
                        const std::filesystem::path& golden);
