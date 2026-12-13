@@ -608,6 +608,32 @@ static void check_smoke(void)
         return;
     }
     check_smoke_texts("pend language=c++", "pend_defs.hpp", "pend_dyn.cpp");
+    if (change_dir("..") != 0) {
+        fail_msg("smoke", "change_dir back failed");
+        return;
+    }
+
+    /* two-link is a file-style basename. The class identifier maps
+     * the hyphen to an underscore. */
+    if (remove("lang_smoke/two-link_defs.hpp") != 0 && errno != ENOENT) {
+        fail_msg("smoke", "cannot remove two-link header");
+        return;
+    }
+    st = run_sdfast(work, "-lc++ -gh", src, "two-link");
+    if (st != 0) {
+        char* err = read_file("lang_smoke/stderr.txt");
+        fprintf(stderr, "two-link -lc++ failed (%d)\n%s\n", st,
+                err ? err : "(no stderr)");
+        free(err);
+        fail_msg("smoke two-link", "generator failed");
+        return;
+    }
+    {
+        char* header = read_file("lang_smoke/two-link_defs.hpp");
+        expect_contains("hyphen class", header, "class Two_link");
+        expect_absent("hyphen class", header, "Two-link");
+        free(header);
+    }
 }
 
 int main(void)

@@ -121,7 +121,10 @@ static void emit_size_defines(FILE* hdr, const char* pfx)
     emit_one_size(hdr, pfx, "NUSERC", "Nuserc", SysI.nu);
 }
 
-/* Basename with an initial capital, for class Fbar. A path keeps the leaf. */
+/* Basename leaf, initial capital, for class Fbar. Hyphens are common
+ * in file names and are not legal in an identifier, so two-link
+ * becomes Two_link. Other punctuation and a leading digit are left
+ * alone. */
 static void set_class_from_basename(void)
 {
     char name[64];
@@ -139,9 +142,9 @@ static void set_class_from_basename(void)
     n = strlen(leaf);
     if (n >= sizeof name)
         n = sizeof name - 1;
-    name[0] = (char)toupper((unsigned char)leaf[0]);
-    for (i = 1; i < n; i++)
-        name[i] = leaf[i];
+    for (i = 0; i < n; i++)
+        name[i] = (leaf[i] == '-') ? '_' : leaf[i];
+    name[0] = (char)toupper((unsigned char)name[0]);
     name[n] = '\0';
     SET_CLASS_NAME(name);
 }
