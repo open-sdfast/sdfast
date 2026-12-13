@@ -95,20 +95,21 @@ void cpp_restore_func_macro(FILE* F, const char* stem)
 void emit_user_constraint(FILE* F, const char* stem, const char* ename,
                           int off, int kind)
 {
-    char q[220], u[220], ud[220], e[220], args[900], buf[1100];
+    char qspan[220], uspan[220], ud[220], e[220], args[900], buf[1100];
     const char* t = lang_float_name();
-    const char* tc = gSinglePrecision ? "const float" : "const double";
+    const char* ctype = gSinglePrecision ? "const float" : "const double";
 
-    cxx_span_rebind(q, sizeof q, tc, "q", "kNq");
-    cxx_span_rebind(u, sizeof u, tc, "u", "kNu");
-    cxx_span_rebind(ud, sizeof ud, tc, "udot", "kNu");
+    cxx_span_rebind(qspan, sizeof qspan, ctype, "q", "kNq");
+    cxx_span_rebind(uspan, sizeof uspan, ctype, "u", "kNu");
+    cxx_span_rebind(ud, sizeof ud, ctype, "udot", "kNu");
     cxx_span_view(e, sizeof e, t, ename, off, "kNuserc");
     if (kind == 0)
-        snprintf(args, sizeof args, "curtim, %s, %s", q, e);
+        snprintf(args, sizeof args, "curtim, %s, %s", qspan, e);
     else if (kind == 1)
-        snprintf(args, sizeof args, "curtim, %s, %s, %s", q, u, e);
+        snprintf(args, sizeof args, "curtim, %s, %s, %s", qspan, uspan, e);
     else
-        snprintf(args, sizeof args, "curtim, %s, %s, %s, %s", q, u, ud, e);
+        snprintf(args, sizeof args, "curtim, %s, %s, %s, %s",
+                 qspan, uspan, ud, e);
     snprintf(buf, sizeof buf, "if (%s%s)\n    %s%s(*this, %s)",
              gPrefix, stem, gPrefix, stem, args);
     cxx_emit_stmt(F, buf);
@@ -116,14 +117,14 @@ void emit_user_constraint(FILE* F, const char* stem, const char* ename,
 
 void emit_user_mult(FILE* F, const char* mults)
 {
-    char q[220], u[220], m[240], args[800], buf[1100];
+    char qspan[220], uspan[220], m[240], args[800], buf[1100];
     const char* t = lang_float_name();
-    const char* tc = gSinglePrecision ? "const float" : "const double";
+    const char* ctype = gSinglePrecision ? "const float" : "const double";
 
-    cxx_span_rebind(q, sizeof q, tc, "q", "kNq");
-    cxx_span_rebind(u, sizeof u, tc, "u", "kNu");
+    cxx_span_rebind(qspan, sizeof qspan, ctype, "q", "kNq");
+    cxx_span_rebind(uspan, sizeof uspan, ctype, "u", "kNu");
     cxx_span_rebind(m, sizeof m, t, mults, "kNuserc");
-    snprintf(args, sizeof args, "curtim, %s, %s, %s", q, u, m);
+    snprintf(args, sizeof args, "curtim, %s, %s, %s", qspan, uspan, m);
     snprintf(buf, sizeof buf, "if (%suconsfrc)\n    %suconsfrc(*this, %s)",
              gPrefix, gPrefix, args);
     cxx_emit_stmt(F, buf);

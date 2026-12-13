@@ -277,23 +277,24 @@ static void emit_one_callback(FILE* hdr, const char* name, const char* params)
 static void emit_class_public_tail(FILE* hdr)
 {
     const char* t = gSinglePrecision ? "float" : "double";
-    char q[80], u[80], uc[80], ud[80], e[80];
+    char qsig[80], usig[80], uc[80], ud[80], e[80];
 
-    snprintf(q, sizeof q, ", %s, std::span<const %s, kNq>", t, t);
-    snprintf(u, sizeof u, ", std::span<%s, kNu>", t);
+    snprintf(qsig, sizeof qsig, ", %s, std::span<const %s, kNq>", t, t);
+    snprintf(usig, sizeof usig, ", std::span<%s, kNu>", t);
     snprintf(uc, sizeof uc, ", std::span<const %s, kNu>", t);
     snprintf(ud, sizeof ud, ", std::span<const %s, kNu>", t);
     snprintf(e, sizeof e, ", std::span<%s, kNuserc>", t);
 
     fprintf(hdr, "\n");
     {
-        char force[240], motion[240], perr[240], verr[280], cons[280], aerr[320];
-        snprintf(force, sizeof force, "%s%s", q, uc);
-        snprintf(motion, sizeof motion, "%s%s", q, u);
-        snprintf(perr, sizeof perr, "%s%s", q, e);
-        snprintf(verr, sizeof verr, "%s%s%s", q, uc, e);
-        snprintf(cons, sizeof cons, "%s%s%s", q, uc, e);
-        snprintf(aerr, sizeof aerr, "%s%s%s%s", q, uc, ud, e);
+        char force[240], motion[240], perrsig[240], verrsig[280];
+        char cons[280], aerrsig[320];
+        snprintf(force, sizeof force, "%s%s", qsig, uc);
+        snprintf(motion, sizeof motion, "%s%s", qsig, usig);
+        snprintf(perrsig, sizeof perrsig, "%s%s", qsig, e);
+        snprintf(verrsig, sizeof verrsig, "%s%s%s", qsig, uc, e);
+        snprintf(cons, sizeof cons, "%s%s%s", qsig, uc, e);
+        snprintf(aerrsig, sizeof aerrsig, "%s%s%s%s", qsig, uc, ud, e);
         {
             char nm[64];
             snprintf(nm, sizeof nm, "%suforce", gPrefix);
@@ -301,13 +302,13 @@ static void emit_class_public_tail(FILE* hdr)
             snprintf(nm, sizeof nm, "%sumotion", gPrefix);
             emit_one_callback(hdr, nm, motion);
             snprintf(nm, sizeof nm, "%superr", gPrefix);
-            emit_one_callback(hdr, nm, perr);
+            emit_one_callback(hdr, nm, perrsig);
             snprintf(nm, sizeof nm, "%suverr", gPrefix);
-            emit_one_callback(hdr, nm, verr);
+            emit_one_callback(hdr, nm, verrsig);
             snprintf(nm, sizeof nm, "%suconsfrc", gPrefix);
             emit_one_callback(hdr, nm, cons);
             snprintf(nm, sizeof nm, "%suaerr", gPrefix);
-            emit_one_callback(hdr, nm, aerr);
+            emit_one_callback(hdr, nm, aerrsig);
         }
     }
 

@@ -48,31 +48,32 @@ static void emit_user_call(FILE* F, const char* stem, const char* args)
 
 /* q is always the whole object in the C text. u_address means C
  * prints &uname[uoff] (%R); otherwise C prints the bare name. */
-static void fill_qu(char* q, size_t nq, char* u, size_t nu,
+static void fill_qu(char* qspan, size_t nq, char* uspan, size_t nu,
                     const char* qtype, const char* utype,
                     const char* qname, int qoff,
                     const char* uname, int uoff, int u_address)
 {
     if (qoff)
-        cxx_span_view(q, nq, qtype, qname, qoff, "kNq");
+        cxx_span_view(qspan, nq, qtype, qname, qoff, "kNq");
     else
-        cxx_span_rebind(q, nq, qtype, qname, "kNq");
+        cxx_span_rebind(qspan, nq, qtype, qname, "kNq");
     if (u_address)
-        cxx_span_view(u, nu, utype, uname, uoff, "kNu");
+        cxx_span_view(uspan, nu, utype, uname, uoff, "kNu");
     else
-        cxx_span_rebind(u, nu, utype, uname, "kNu");
+        cxx_span_rebind(uspan, nu, utype, uname, "kNu");
 }
 
 static void emit_state_call(FILE* F, const char* time_expr,
                             const char* qname, int qoff,
                             const char* uname, int uoff, int u_address)
 {
-    char q[220], u[220], buf[700];
+    char qspan[220], uspan[220], buf[700];
     const char* t = lang_float_name();
 
-    fill_qu(q, sizeof q, u, sizeof u, t, t, qname, qoff, uname, uoff,
-            u_address);
-    snprintf(buf, sizeof buf, "%sstate(%s, %s, %s)", gPrefix, time_expr, q, u);
+    fill_qu(qspan, sizeof qspan, uspan, sizeof uspan, t, t,
+            qname, qoff, uname, uoff, u_address);
+    snprintf(buf, sizeof buf, "%sstate(%s, %s, %s)",
+             gPrefix, time_expr, qspan, uspan);
     cxx_emit_stmt(F, buf);
 }
 
@@ -80,11 +81,12 @@ static void emit_motion_call(FILE* F, const char* time_expr,
                              const char* qname, int qoff,
                              const char* uname, int uoff, int u_address)
 {
-    char q[220], u[220], args[520];
+    char qspan[220], uspan[220], args[520];
 
-    fill_qu(q, sizeof q, u, sizeof u, cxx_const_float(), lang_float_name(),
+    fill_qu(qspan, sizeof qspan, uspan, sizeof uspan,
+            cxx_const_float(), lang_float_name(),
             qname, qoff, uname, uoff, u_address);
-    snprintf(args, sizeof args, "%s, %s, %s", time_expr, q, u);
+    snprintf(args, sizeof args, "%s, %s, %s", time_expr, qspan, uspan);
     emit_user_call(F, "umotion", args);
 }
 
@@ -92,27 +94,28 @@ static void emit_force_call(FILE* F, const char* time_expr,
                             const char* qname, int qoff,
                             const char* uname, int uoff, int u_address)
 {
-    char q[220], u[220], args[520];
+    char qspan[220], uspan[220], args[520];
 
-    fill_qu(q, sizeof q, u, sizeof u, cxx_const_float(), cxx_const_float(),
+    fill_qu(qspan, sizeof qspan, uspan, sizeof uspan,
+            cxx_const_float(), cxx_const_float(),
             qname, qoff, uname, uoff, u_address);
-    snprintf(args, sizeof args, "%s, %s, %s", time_expr, q, u);
+    snprintf(args, sizeof args, "%s, %s, %s", time_expr, qspan, uspan);
     emit_user_call(F, "uforce", args);
 }
 
 static void emit_deriv_call(FILE* F, const char* qname, int qoff,
                             const char* uname, int uoff)
 {
-    char q[220], u[220], buf[700];
+    char qspan[220], uspan[220], buf[700];
     const char* t = lang_float_name();
 
     /* qdot is the whole object. The u argument is always &name[off]. */
     if (qoff)
-        cxx_span_view(q, sizeof q, t, qname, qoff, "kNq");
+        cxx_span_view(qspan, sizeof qspan, t, qname, qoff, "kNq");
     else
-        cxx_span_rebind(q, sizeof q, t, qname, "kNq");
-    cxx_span_view(u, sizeof u, t, uname, uoff, "kNu");
-    snprintf(buf, sizeof buf, "%sderiv(%s, %s)", gPrefix, q, u);
+        cxx_span_rebind(qspan, sizeof qspan, t, qname, "kNq");
+    cxx_span_view(uspan, sizeof uspan, t, uname, uoff, "kNu");
+    snprintf(buf, sizeof buf, "%sderiv(%s, %s)", gPrefix, qspan, uspan);
     cxx_emit_stmt(F, buf);
 }
 
