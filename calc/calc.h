@@ -13,7 +13,11 @@
  */
 
 #ifdef _WIN32
+/* A command-line /D sets this to 1. Redefining it empty is C4005,
+ * which /WX turns into an error. */
+#ifndef _CRT_SECURE_NO_WARNINGS
 #define _CRT_SECURE_NO_WARNINGS
+#endif
 #endif
 
 #include <stdio.h>

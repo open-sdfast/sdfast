@@ -38,10 +38,6 @@ set_target_properties(sdfast_lang_extensions PROPERTIES
     C_EXTENSIONS OFF
 )
 sdfast_set_warnings(sdfast_lang_extensions)
-if(MSVC)
-    target_compile_definitions(sdfast_lang_extensions PRIVATE
-        _CRT_SECURE_NO_WARNINGS)
-endif()
 target_link_libraries(sdfast_lang_extensions PRIVATE calc)
 if(UNIX)
     target_link_libraries(sdfast_lang_extensions PRIVATE m)
