@@ -39,22 +39,17 @@ extern "C" {
 
 void sdprerrmsg(FILE *fnum,
     int routine,
-    int errnum)
-;
+    int errnum);
 
 void sderror(int *routine,
-    int *errnum)
-;
+    int *errnum);
 
-void sdprinterr(FILE *fnum)
-;
+void sdprinterr(FILE *fnum);
 
-void sdclearerr(void)
-;
+void sdclearerr(void);
 
 void sdseterr(int routine,
-    int errnum)
-;
+    int errnum);
 
 /*
 ===========================================================
@@ -75,32 +70,28 @@ void sdldudcomp(int n,
     double sum[],
     double m[],
     double l[],
-    double d[])
-;
+    double d[]);
 
 void sdldubsl(int n,
     int na,
     int map[],
     double l[],
     double b[],
-    double x[])
-;
+    double x[]);
 
 void sdldubsd(int n,
     int na,
     int map[],
     double d[],
     double b[],
-    double x[])
-;
+    double x[]);
 
 void sdldubsu(int n,
     int na,
     int map[],
     double l[],
     double b[],
-    double x[])
-;
+    double x[]);
 
 void sdldubslv(int n,
     int na,
@@ -109,8 +100,7 @@ void sdldubslv(int n,
     double l[],
     double d[],
     double b[],
-    double x[])
-;
+    double x[]);
 
 void sdlduslv(int n,
     int na,
@@ -122,8 +112,7 @@ void sdlduslv(int n,
     double b[],
     double l[],
     double d[],
-    double x[])
-;
+    double x[]);
 
 /*
 ===========================================================
@@ -148,8 +137,7 @@ void sdqrdcomp(int nr,
     int mapc[],
     double w[],
     double qraux[],
-    int jpvt[])
-;
+    int jpvt[]);
 
 void sdqrsl(int nr,
     int nc,
@@ -162,8 +150,7 @@ void sdqrsl(int nr,
     double w[],
     double qraux[],
     double b[],
-    double x[])
-;
+    double x[]);
 
 void sdqrbslv(int nr,
     int nc,
@@ -179,8 +166,7 @@ void sdqrbslv(int nr,
     int jpvt[],
     double b[],
     double x[],
-    int *rank)
-;
+    int *rank);
 
 void sdqrslv(int nr,
     int nc,
@@ -196,8 +182,7 @@ void sdqrslv(int nr,
     double w[],
     double b[],
     double x[],
-    int *rank)
-;
+    int *rank);
 
 /*
 ===========================================================
@@ -238,8 +223,7 @@ void sdlsslv(int nr,
     int iw[],
     double w[],
     double b[],
-    double x[])
-;
+    double x[]);
 
 /* Utility routines for use with sdroot. */
 
@@ -250,8 +234,7 @@ void sdcalcerrs(double fval[],
     int dnorm,
     double *maxderr,
     double *maxrerr,
-    double *derrnorm)
-;
+    double *derrnorm);
 
 void sdadjvars(void (*func)(double [], double [], double []),
     double vars[],
@@ -267,8 +250,7 @@ void sdadjvars(void (*func)(double [], double [], double []),
     double rtol,
     int *fcnt,
     double newvars[],
-    double newerrs[])
-;
+    double newerrs[]);
 
 void sdcalcjac(void (*func)(double [], double [], double []),
     double vars[],
@@ -281,8 +263,7 @@ void sdcalcjac(void (*func)(double [], double [], double []),
     double ftmp[],
     double jw[],
     int *fcnt,
-    double scale[])
-;
+    double scale[]);
 
 /*
 ====================================================================
@@ -342,8 +323,7 @@ void sdroot(void (*func)(double [], double [], double []),
     int iw[],
     double fret[],
     int *fcnt,
-    int *err)
-;
+    int *err);
 
 /* Utility routine for use with sdfinteg and sdvinteg.  Work is 2*neq. */
 
@@ -359,8 +339,7 @@ void sdrk4m(void (*func)(double , double [], double [], double [], int*),
     double work[],
     double errs[],
     double *maxerr,
-    int *which)
-;
+    int *which);
 
 /* A fixed-step integrator.  Work should be dimensioned 4*neq. */
 
@@ -374,8 +353,7 @@ void sdfinteg(void (*func)(double , double [], double [], double [], int*),
     int neq,
     double work[],
     double *errest,
-    int *status)
-;
+    int *status);
 
 /* A variable-step integrator.  Work should be dimensioned 6*neq. */
 
@@ -390,471 +368,360 @@ void sdvinteg(void (*func)(double , double [], double [], double [], int*),
     double tol,
     double work[],
     int *err,
-    int *which)
-;
+    int *which);
 
 void sddc2ang(double dircos[3][3],
     double *a1,
     double *a2,
-    double *a3)
-;
+    double *a3);
 
 void sddc2quat(double dircos[3][3],
     double *e1,
     double *e2,
     double *e3,
-    double *e4)
-;
+    double *e4);
 
 void sdang2dc(double a1,
     double a2,
     double a3,
-    double dircos[3][3])
-;
+    double dircos[3][3]);
 
 void sdquat2dc(double ie1,
     double ie2,
     double ie3,
     double ie4,
-    double dircos[3][3])
-;
+    double dircos[3][3]);
 double
 sdvdot(double ivec1[3],
-    double ivec2[3])
-;
+    double ivec2[3]);
 double
-sdvnorm(double ivec[3])
-;
+sdvnorm(double ivec[3]);
 
 void sdvcopy(double ivec[3],
-    double ovec[3])
-;
+    double ovec[3]);
 
 void sdvset(double sclr1,
     double sclr2,
     double sclr3,
-    double ovec[3])
-;
+    double ovec[3]);
 
 void sdvadd(double ivec1[3],
     double ivec2[3],
-    double ovec[3])
-;
+    double ovec[3]);
 
 void sdvsub(double ivec1[3],
     double ivec2[3],
-    double ovec[3])
-;
+    double ovec[3]);
 
 void sdvmul(double sclr,
     double ivec[3],
-    double ovec[3])
-;
+    double ovec[3]);
 
 void sdvaxpy(double sclr,
     double ivec1[3],
     double ivec2[3],
-    double ovec[3])
-;
+    double ovec[3]);
 
 void sdvcross(double ivec1[3],
     double ivec2[3],
-    double ovec[3])
-;
+    double ovec[3]);
 
 void sdvrot(double ivec[3],
     double rvec[3],
     double theta,
-    double ovec[3])
-;
+    double ovec[3]);
 
-void sdserialno(int *serno)
-;
+void sdserialno(int *serno);
 
 void sduforce(double t,
     double q[],
-    double u[])
-;
+    double u[]);
 
-void sdinit(void)
-;
+void sdinit(void);
 
 void sdst2ang(double st[3],
-    double stang[3])
-;
+    double stang[3]);
 
 void sdang2st(double stang[3],
-    double st[3])
-;
+    double st[3]);
 
 void sdnrmsterr(double st[3],
     double normst[3],
-    int routine)
-;
+    int routine);
 
 void sdnormst(double st[3],
-    double normst[3])
-;
+    double normst[3]);
 
 void sdstate(double timein,
     double qin[3],
-    double uin[3])
-;
+    double uin[3]);
 
-void sdqdot(double oqdot[3])
-;
+void sdqdot(double oqdot[3]);
 
 void sdu2qdot(double uin[3],
-    double oqdot[3])
-;
+    double oqdot[3]);
 
-void sdpsstate(double lqin[1])
-;
+void sdpsstate(double lqin[1]);
 
-void sddovpk(void)
-;
+void sddovpk(void);
 
-void sddoltau(void)
-;
+void sddoltau(void);
 
-void sddoiner(void)
-;
+void sddoiner(void);
 
-void sddofs0(void)
-;
+void sddofs0(void);
 
-void sddomm(int routine)
-;
+void sddomm(int routine);
 
-void sddommldu(int routine)
-;
+void sddommldu(int routine);
 
-void sdlhs(int routine)
-;
+void sdlhs(int routine);
 
-void sdmfrc(double imult[5])
-;
+void sdmfrc(double imult[5]);
 
-void sdequivht(double tau[3])
-;
+void sdequivht(double tau[3]);
 
-void sdfs0(void)
-;
+void sdfs0(void);
 
-void sdfsmult(void)
-;
+void sdfsmult(void);
 
-void sdfsfull(void)
-;
+void sdfsfull(void);
 
-void sdfsgenmult(void)
-;
+void sdfsgenmult(void);
 
-void sdfsgenfull(void)
-;
+void sdfsgenfull(void);
 
 void sdfulltrq(double udotin[3],
     double multin[5],
-    double trqout[3])
-;
+    double trqout[3]);
 
 void sdcomptrq(double udotin[3],
-    double trqout[3])
-;
+    double trqout[3]);
 
 void sdmulttrq(double multin[5],
-    double trqout[3])
-;
+    double trqout[3]);
 
-void sdrhs(void)
-;
+void sdrhs(void);
 
-void sdmassmat(double mmat[3][3])
-;
+void sdmassmat(double mmat[3][3]);
 
-void sdfrcmat(double fmat[3])
-;
+void sdfrcmat(double fmat[3]);
 
 void sdpseudo(double lqout[1],
-    double luout[1])
-;
+    double luout[1]);
 
-void sdpsqdot(double lqdout[1])
-;
+void sdpsqdot(double lqdout[1]);
 
-void sdpsudot(double ludout[1])
-;
+void sdpsudot(double ludout[1]);
 
-void sdperr(double errs[5])
-;
+void sdperr(double errs[5]);
 
-void sdverr(double errs[5])
-;
+void sdverr(double errs[5]);
 
-void sdaerr(double errs[5])
-;
+void sdaerr(double errs[5]);
 int
 sdchkbnum(int routine,
-    int bnum)
-;
+    int bnum);
 int
 sdchkjnum(int routine,
-    int jnum)
-;
+    int jnum);
 int
 sdchkucnum(int routine,
-    int ucnum)
-;
+    int ucnum);
 int
 sdchkjaxis(int routine,
     int jnum,
-    int axnum)
-;
+    int axnum);
 int
 sdchkjpin(int routine,
     int jnum,
-    int pinno)
-;
+    int pinno);
 int
 sdindx(int joint,
-    int axis)
-;
+    int axis);
 
 void sdpresacc(int joint,
     int axis,
-    double prval)
-;
+    double prval);
 
 void sdpresvel(int joint,
     int axis,
-    double prval)
-;
+    double prval);
 
 void sdprespos(int joint,
     int axis,
-    double prval)
-;
+    double prval);
 
 void sdgetht(int joint,
     int axis,
-    double *torque)
-;
+    double *torque);
 
 void sdhinget(int joint,
     int axis,
-    double torque)
-;
+    double torque);
 
 void sdpointf(int body,
     double point[3],
-    double force[3])
-;
+    double force[3]);
 
 void sdbodyt(int body,
-    double torque[3])
-;
+    double torque[3]);
 
-void sddoww(int routine)
-;
+void sddoww(int routine);
 
 void sdxudot0(int routine,
-    double oudot0[3])
-;
+    double oudot0[3]);
 
-void sdudot0(double oudot0[3])
-;
+void sdudot0(double oudot0[3]);
 
-void sdsetudot(double iudot[3])
-;
+void sdsetudot(double iudot[3]);
 
 void sdxudotm(int routine,
     double imult[5],
-    double oudotm[3])
-;
+    double oudotm[3]);
 
 void sdudotm(double imult[5],
-    double oudotm[3])
-;
+    double oudotm[3]);
 
 void sdderiv(double oqdot[3],
-    double oudot[3])
-;
+    double oudot[3]);
 
 void sdresid(double eqdot[3],
     double eudot[3],
     double emults[5],
-    double resid[11])
-;
+    double resid[11]);
 
 void sdmult(double omults[5],
     int *owrank,
-    int omultmap[5])
-;
+    int omultmap[5]);
 
 void sdreac(double force[4][3],
-    double torque[4][3])
-;
+    double torque[4][3]);
 
 void sdmom(double lm[3],
     double am[3],
-    double *ke)
-;
+    double *ke);
 
 void sdsys(double *mtoto,
     double cm[3],
-    double icm[3][3])
-;
+    double icm[3][3]);
 
 void sdpos(int body,
     double pt[3],
-    double loc[3])
-;
+    double loc[3]);
 
 void sdvel(int body,
     double pt[3],
-    double velo[3])
-;
+    double velo[3]);
 
 void sdorient(int body,
-    double dircos[3][3])
-;
+    double dircos[3][3]);
 
 void sdangvel(int body,
-    double avel[3])
-;
+    double avel[3]);
 
 void sdtrans(int frbod,
     double ivec[3],
     int tobod,
-    double ovec[3])
-;
+    double ovec[3]);
 
 void sdrel2cart(int coord,
     int body,
     double point[3],
     double linchg[3],
-    double rotchg[3])
-;
+    double rotchg[3]);
 
 void sdacc(int body,
     double pt[3],
-    double accel[3])
-;
+    double accel[3]);
 
 void sdangacc(int body,
-    double aacc[3])
-;
+    double aacc[3]);
 
-void sdgrav(double gravin[3])
-;
+void sdgrav(double gravin[3]);
 
 void sdmass(int body,
-    double massin)
-;
+    double massin);
 
 void sdiner(int body,
-    double inerin[3][3])
-;
+    double inerin[3][3]);
 
 void sdbtj(int joint,
-    double btjin[3])
-;
+    double btjin[3]);
 
 void sditj(int joint,
-    double itjin[3])
-;
+    double itjin[3]);
 
 void sdpin(int joint,
     int pinno,
-    double pinin[3])
-;
+    double pinin[3]);
 
 void sdpres(int joint,
     int axis,
-    int presin)
-;
+    int presin);
 
-void sdconschg(void)
-;
+void sdconschg(void);
 
 void sdstab(double velin,
-    double posin)
-;
+    double posin);
 
-void sdgetgrav(double gravout[3])
-;
+void sdgetgrav(double gravout[3]);
 
 void sdgetmass(int body,
-    double *massout)
-;
+    double *massout);
 
 void sdgetiner(int body,
-    double inerout[3][3])
-;
+    double inerout[3][3]);
 
 void sdgetbtj(int joint,
-    double btjout[3])
-;
+    double btjout[3]);
 
 void sdgetitj(int joint,
-    double itjout[3])
-;
+    double itjout[3]);
 
 void sdgetpin(int joint,
     int pinno,
-    double pinout[3])
-;
+    double pinout[3]);
 
 void sdgetpres(int joint,
     int axis,
-    int *presout)
-;
+    int *presout);
 
 void sdgetstab(double *velout,
-    double *posout)
-;
+    double *posout);
 
-void sdinfo(int info[50])
-;
+void sdinfo(int info[50]);
 
 void sdjnt(int joint,
     int info[50],
-    int tran[6])
-;
+    int tran[6]);
 
 void sdcons(int consno,
-    int info[50])
-;
+    int info[50]);
 
-void sdgentime(int *gentm)
-;
+void sdgentime(int *gentm);
 
 void sdposfunc(double vars[3],
     double param[1],
-    double resid[5])
-;
+    double resid[5]);
 
 void sdvelfunc(double vars[3],
     double param[4],
-    double resid[5])
-;
+    double resid[5]);
 
 void sdstatfunc(double vars[3],
     double param[4],
-    double resid[8])
-;
+    double resid[8]);
 
 void sdstdyfunc(double vars[6],
     double param[1],
-    double resid[13])
-;
+    double resid[13]);
 
 void sdmotfunc(double time,
     double state[6],
     double dstate[6],
     double param[1],
-    int *status)
-;
+    int *status);
 
 void sdassemble(double time,
     double state[6],
@@ -862,8 +729,7 @@ void sdassemble(double time,
     double tol,
     int maxevals,
     int *fcnt,
-    int *err)
-;
+    int *err);
 
 void sdinitvel(double time,
     double state[6],
@@ -871,8 +737,7 @@ void sdinitvel(double time,
     double tol,
     int maxevals,
     int *fcnt,
-    int *err)
-;
+    int *err);
 
 void sdstatic(double time,
     double state[6],
@@ -881,8 +746,7 @@ void sdstatic(double time,
     double tol,
     int maxevals,
     int *fcnt,
-    int *err)
-;
+    int *err);
 
 void sdsteady(double time,
     double state[6],
@@ -891,8 +755,7 @@ void sdsteady(double time,
     double tol,
     int maxevals,
     int *fcnt,
-    int *err)
-;
+    int *err);
 
 void sdmotion(double *time,
     double state[6],
@@ -901,8 +764,7 @@ void sdmotion(double *time,
     double ctol,
     double tol,
     int *flag,
-    int *err)
-;
+    int *err);
 
 void sdfmotion(double *time,
     double state[6],
@@ -911,8 +773,7 @@ void sdfmotion(double *time,
     double ctol,
     int *flag,
     double *errest,
-    int *err)
-;
+    int *err);
 #ifdef __cplusplus
 }
 #endif
