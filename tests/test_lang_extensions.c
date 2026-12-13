@@ -430,6 +430,35 @@ static int write_text(const char* path, const char* text)
     return fclose(fp);
 }
 
+/* Both smoke runs use the basename "pend", so a run that does not
+ * rewrite these files would otherwise be graded on the previous run. */
+static int clear_smoke_outputs(const char* work)
+{
+    static const char* const names[] = {
+        "pend_defs.hpp", "pend_dyn.cpp", "pend_sar.cpp", "pend_info",
+        "sdlib.cpp", "stdout.txt", "stderr.txt",
+        "pend_defs.h", "pend_dyn.c", "pend_sar.c", "sdlib.c",
+        NULL
+    };
+    const char* const* name;
+
+    for (name = names; *name; name++) {
+        char path[1024];
+        int n = snprintf(path, sizeof path, "%s/%s", work, *name);
+
+        if (n < 0 || (size_t)n >= sizeof path) {
+            fail_msg("smoke cleanup", "path is too long");
+            return -1;
+        }
+        if (remove(path) != 0 && errno != ENOENT) {
+            perror(path);
+            fail_msg("smoke cleanup", "cannot remove output");
+            return -1;
+        }
+    }
+    return 0;
+}
+
 static int run_sdfast(const char* work, const char* extra_args,
                       const char* sd_path, const char* base)
 {
@@ -504,6 +533,8 @@ static void check_smoke(void)
         return;
     }
 
+    if (clear_smoke_outputs(work) != 0)
+        return;
     st = run_sdfast(work, "-lc++ -ge", src, "pend");
     if (st != 0) {
         char* err = read_file("lang_smoke/stderr.txt");
@@ -561,6 +592,8 @@ static void check_smoke(void)
     free(pend);
 
     /* The command cds into the work directory, so the input is the leaf. */
+    if (clear_smoke_outputs(work) != 0)
+        return;
     st = run_sdfast(work, "-ge", "pend_cxx.sd", "pend");
     if (st != 0) {
         char* err = read_file("lang_smoke/stderr.txt");
