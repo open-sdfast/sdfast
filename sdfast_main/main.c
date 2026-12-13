@@ -30,19 +30,14 @@ static void forward_fprintf(FILE* fp, char* fmt, ...);
 static int open_defs_header(void);
 static void close_defs_header(int announce);
 static void include_defs(FILE* F);
-static void derive_lib_header(void);
-static int open_lib_header(void);
-static void close_lib_header(void);
+static void emit_lib_prototypes(FILE* hdr);
+static void emit_error_type(FILE* F);
 static void emit_class_public_tail(FILE* hdr);
 static void note_defs_leaf(void);
 
 /* Leaf name of {basename}_defs.h, for #include in dyn/sar/aux. */
 static char defs_leaf[256];
 static char defs_guard[320];
-static char lib_hdr_leaf[128];
-static char lib_hdr_path[512];
-static char lib_hdr_guard[160];
-static FILE* lib_header;
 
 static void ident_upper(char* out, size_t n, const char* in)
 {
@@ -203,82 +198,47 @@ static void emit_user_prototypes(FILE* hdr)
     }
 }
 
-/* Library source name -> declaration header, keeping the directory.
- * libname is set only when this run writes the library source. Otherwise
- * the model header's #include uses prefix + "lib" + suffix, the name a
- * later -gl run will write. This does not create the file. */
-static void derive_lib_header(void)
+/* Same struct in every model header and in sdlib.cpp. The guard lets
+ * two prefixed headers, or a header and the library source, share one
+ * translation unit. */
+static void emit_error_type(FILE* F)
 {
-    char fallback[256];
-    const char* libname = sdfast_opt.libname;
-    const char* prefix;
-    const char* suf;
-
-    if (!libname || !libname[0]) {
-        prefix = (sdfast_opt.prefix && sdfast_opt.prefix[0])
-                     ? sdfast_opt.prefix : "sd";
-        suf = Lang->file_suffix;
-        snprintf(fallback, sizeof fallback, "%slib%s", prefix, suf);
-        libname = fallback;
-    }
-    const char* slash = libname;
-    const char* p;
-    const char* dot;
-    size_t dir_n, stem_n;
-    char pfx[64];
-
-    for (p = libname; *p; p++) {
-        if (*p == '/' || *p == '\\')
-            slash = p + 1;
-    }
-    dir_n = (size_t)(slash - libname);
-    dot = strrchr(slash, '.');
-    stem_n = (dot && dot != slash) ? (size_t)(dot - slash) : strlen(slash);
-    if (stem_n + 5 >= sizeof lib_hdr_leaf)
-        stem_n = sizeof lib_hdr_leaf - 5;
-    memcpy(lib_hdr_leaf, slash, stem_n);
-    memcpy(lib_hdr_leaf + stem_n, ".hpp", 5);
-    if (dir_n + strlen(lib_hdr_leaf) + 1 > sizeof lib_hdr_path)
-        dir_n = 0;
-    memcpy(lib_hdr_path, libname, dir_n);
-    memcpy(lib_hdr_path + dir_n, lib_hdr_leaf, strlen(lib_hdr_leaf) + 1);
-
-    ident_upper(pfx, sizeof pfx, lib_hdr_leaf);
-    snprintf(lib_hdr_guard, sizeof lib_hdr_guard, "SDFAST_%s", pfx);
-}
-
-static int open_lib_header(void)
-{
-    if (lib_hdr_leaf[0] == '\0')
-        derive_lib_header();
-    if (openw(&lib_header, lib_hdr_path))
-        return 1;
-    fprintf(lib_header, "#ifndef %s\n#define %s\n", lib_hdr_guard, lib_hdr_guard);
-    fprintf(lib_header, "#include <stdio.h>\n");
-    fprintf(lib_header, "#include <span>\n");
-    fprintf(lib_header, "#include <functional>\n");
-    fputs("\nnamespace sdfast {\n\n", lib_header);
-    /* One definition when two prefixed models are included together.
-     * The function prototypes below still differ by prefix. */
     fputs("#ifndef SDFAST_ERROR_DEFINED\n"
           "#define SDFAST_ERROR_DEFINED\n"
-          "struct Error {\n    int lasterr_;\n    int lastrou_;\n};\n"
-          "#endif\n\n",
-          lib_header);
-    efprintf_reset_state();
-    model_header = lib_header;
-    return 0;
+          "struct Error {\n"
+          "    int lasterr_;\n"
+          "    int lastrou_;\n"
+          "};\n"
+          "#endif\n",
+          F);
 }
 
-static void close_lib_header(void)
+/* Declarations for the problem-independent library. Bodies are skipped
+ * so the calculator state is unchanged. The library source includes no
+ * header; these prototypes live in the model header, as they do for C. */
+static void emit_lib_prototypes(FILE* hdr)
 {
-    if (!lib_header)
-        return;
-    fputs("\n} /* namespace sdfast */\n", lib_header);
-    fprintf(lib_header, "#endif /* %s */\n", lib_hdr_guard);
-    CLOSE_FILE(lib_header);
-    lib_header = NULL;
+    FILE* saved_hdr = model_header;
+    int saved_proto = proto_only;
+
     model_header = NULL;
+    proto_only = 1;
+    efprintf_reset_state();
+    PRINT_SDPRERRMSG(hdr);
+    PRINT_ERRSTUFF(hdr);
+    PRINT_SDLDUSLV(hdr);
+    PRINT_SDQRSLV(hdr);
+    PRINT_SDLSSLV(hdr);
+    PRINT_SDROOT(hdr);
+    PRINT_SDINTEG(hdr);
+    PRINT_SDDC2ANG(hdr);
+    PRINT_SDDC2QUAT(hdr);
+    PRINT_SDANG2DC(hdr);
+    PRINT_SDQUAT2DC(hdr);
+    PRINT_VECSUBS(hdr);
+    PRINT_SDSERIALNO(hdr);
+    proto_only = saved_proto;
+    model_header = saved_hdr;
     efprintf_reset_state();
 }
 
@@ -372,17 +332,20 @@ static int open_defs_header(void)
         "*/\n");
     fprintf(hdr, "#include <stdio.h>\n");
     if (Lang->flags & LANG_CLASS) {
-        derive_lib_header();
         fprintf(hdr, "#include <span>\n");
         fprintf(hdr, "#include <functional>\n");
-        fprintf(hdr, "#include \"%s\"\n", lib_hdr_leaf);
+        fputs("\nnamespace sdfast {\n\n", hdr);
+        emit_error_type(hdr);
+        fputs("\n", hdr);
+        emit_lib_prototypes(hdr);
+        fputs("\n} /* namespace sdfast */\n\n", hdr);
         fprintf(hdr, Lang->header_b,
                 gClassName[0] ? gClassName : "Model");
         emit_size_defines(hdr, pfx);
         fprintf(hdr, "    %s();\n",
                 gClassName[0] ? gClassName : "Model");
         /* Structs and method prototypes are filled in as the model is
-         * generated. Library prototypes live in sdlib.hpp, not the class. */
+         * generated. Library prototypes are already in namespace sdfast. */
         efprintf_reset_state();
         model_header = hdr;
         return 0;
@@ -395,24 +358,7 @@ static int open_defs_header(void)
      * definitions. Bodies are skipped so the calculator state is unchanged.
      * Every public library routine is declared, whether or not this model
      * calls it. The library file itself includes no header. */
-    efprintf_reset_state();
-    model_header = NULL;
-    proto_only = 1;
-    PRINT_SDPRERRMSG(hdr);
-    PRINT_ERRSTUFF(hdr);
-    PRINT_SDLDUSLV(hdr);
-    PRINT_SDQRSLV(hdr);
-    PRINT_SDLSSLV(hdr);
-    PRINT_SDROOT(hdr);
-    PRINT_SDINTEG(hdr);
-    PRINT_SDDC2ANG(hdr);
-    PRINT_SDDC2QUAT(hdr);
-    PRINT_SDANG2DC(hdr);
-    PRINT_SDQUAT2DC(hdr);
-    PRINT_VECSUBS(hdr);
-    PRINT_SDSERIALNO(hdr);
-    proto_only = 0;
-    efprintf_reset_state();
+    emit_lib_prototypes(hdr);
     emit_user_prototypes(hdr);
     efprintf_reset_state();
     model_header = hdr;
@@ -937,16 +883,14 @@ Equation complexity:\n\
                    sdfast_opt.sarname);
     }
 
-    /* Finish the model header before the library file. lib.c includes
-     * nothing: its prototypes already live in the model header.
-     * Library routines are namespace functions, not class methods. */
+    /* Finish the model header before the library file. The library
+     * source includes nothing: its prototypes already live in the model
+     * header. C++ library routines are namespace functions, not methods. */
     close_defs_header(1);
     if (Lang->flags & LANG_CLASS)
         SET_CLASS_NAME(NULL);
 
-    /* The Library File (sdlduslv, sdroot, ...). sdlib.hpp is written
-     * only in this same run, with sdlib.cpp. The model header includes
-     * that name either way; the user gets the file from the library run. */
+    /* The Library File (sdlduslv, sdroot, ...) */
     if (sdfast_opt.genlib) {
         if (openw(&libF, sdfast_opt.libname)) {
             exitstat = EXIT_FILEERR;
@@ -963,22 +907,19 @@ Equation complexity:\n\
         if (Lang->flags & LANG_CLASS) {
             efprintf(libF, "#include <span>\n");
             efprintf(libF, "#include <functional>\n");
-            if (lib_hdr_leaf[0] == '\0')
-                derive_lib_header();
-            efprintf(libF, "#include \"%s\"\n", lib_hdr_leaf);
-            if (open_lib_header()) {
-                exitstat = EXIT_FILEERR;
-                goto error_return;
-            }
         }
         emit_diag_preamble(libF);
         /* Empty for C, so this does not change the C library file.
          * Kept after the includes so they stay at file scope. */
         fputs(Lang->lib_b, libF);
 
-        if (Lang->flags & LANG_CLASS)
+        if (Lang->flags & LANG_CLASS) {
+            /* Standalone copy. sdlib.cpp includes no generated header. */
+            fputs("\n", libF);
+            emit_error_type(libF);
+            fputs("\n", libF);
             emit_err_forward_macros(libF);
-        else
+        } else
             DECLARE_LIB_GLOBALS(libF);
 
         PRINT_SDPRERRMSG(libF);
@@ -999,7 +940,6 @@ Equation complexity:\n\
         PRINT_SDSERIALNO(libF);
         fputs(Lang->lib_e, libF);
         CLOSE_FILE(libF);
-        close_lib_header();
 
         if (sdfast_opt.verbose) 
             printf("Library File %s generated.\n", sdfast_opt.libname);
@@ -1013,7 +953,6 @@ Equation complexity:\n\
      * freed.
      */
   error_return:
-    close_lib_header();
     close_defs_header(0);
     FREE_SYSTEM(&SysI);
     exit(exitstat);
