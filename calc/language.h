@@ -124,7 +124,8 @@ struct language {
         char *lib_b;           /* open the library file (namespace), or "" */
         char *lib_e;           /* close it, or "" */
         char *field_define_fmt;/* #define alias for a struct field */
-        char inst_suffix[2];   /* suffix on struct instance names, or "" */
+        char inst_suffix[2];   /* suffix on struct instance names.
+                                   C and C++ both use "_" so the aliases match. */
         char *integ_func_type; /* sdvinteg/sdfinteg callback parameter type */
         char *root_func_type;  /* sdroot callback parameter type */
         int flags;

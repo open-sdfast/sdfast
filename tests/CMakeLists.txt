@@ -24,6 +24,8 @@ target_link_libraries(sdfast_tests
 add_test(NAME sdfast_selfcheck COMMAND sdfast_tests selfcheck)
 add_test(NAME sdfast_golden COMMAND sdfast_tests golden)
 add_test(NAME sdfast_numeric COMMAND sdfast_tests numeric)
+# C++20 output compared to the C goldens, then compiled and run.
+add_test(NAME sdfast_cpp COMMAND sdfast_tests cpp)
 # The build test compiles examples/c/sphere.c against the generated
 # sphere_defs.h. buildtest.cpp adds that output directory to the include path.
 add_test(NAME sdfast_build COMMAND sdfast_tests build)

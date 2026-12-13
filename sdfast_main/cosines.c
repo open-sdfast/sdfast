@@ -1560,12 +1560,22 @@ void PRINT_VECSUBS(FILE *F)
 
     /* SDVROT() */
 
-    declare_proc(F, 0, "vrot",
-      VT_VECTOR,       "ivec",
-      VT_DUP,          "rvec",
-      VT_REAL,         "theta",
-      VT_VECTOR,       "ovec",
-      0);
+    cpp_undef_func_macro(F, "vrot");
+    if (Lang->flags & LANG_CLASS)
+        declare_proc(F, 0, "vrot",
+          VT_TYPENAME, "Error&", "err_",
+          VT_VECTOR,   "ivec",
+          VT_DUP,      "rvec",
+          VT_REAL,     "theta",
+          VT_VECTOR,   "ovec",
+          0);
+    else
+        declare_proc(F, 0, "vrot",
+          VT_VECTOR,       "ivec",
+          VT_DUP,          "rvec",
+          VT_REAL,         "theta",
+          VT_VECTOR,       "ovec",
+          0);
     if (proto_only)
         goto ansi_proto_PRINT_VECSUBS_10;
 
@@ -1632,4 +1642,5 @@ void PRINT_VECSUBS(FILE *F)
 
     efprintf(F, Lang->proc_end);
     ansi_proto_PRINT_VECSUBS_10: ;
+    cpp_restore_func_macro(F, "vrot");
 }

@@ -237,6 +237,22 @@ extern CC_C void PRINT_SDGETBTJITJ(FILE* F, int routine, char* which, sym vsym, 
 extern CC_C void PRINT_SETPRESVAL(FILE* F, int routine, char* pname, char* vname, char* lvname);
 
 extern CC_C void DECLARE_GLOBALS(FILE* F, int init);
+extern CC_C void emit_state_aliases(FILE* F);
+extern CC_C void emit_class_file_preamble(FILE* F);
+extern CC_C int lang_is_class(void);
+extern CC_C const char* lang_float_name(void);
+extern CC_C void cxx_span_view(char* dst, size_t n, const char* elem,
+                               const char* name, int offset, const char* extent);
+extern CC_C void cxx_span_rebind(char* dst, size_t n, const char* elem,
+                                 const char* name, const char* extent);
+extern CC_C void cxx_emit_stmt(FILE* F, const char* stmt);
+extern CC_C void emit_err_forward_macros(FILE* F);
+extern CC_C void cpp_undef_func_macro(FILE* F, const char* stem);
+extern CC_C void cpp_restore_func_macro(FILE* F, const char* stem);
+extern CC_C void cpp_error_field_aliases(FILE* F, int on);
+extern CC_C void emit_user_constraint(FILE* F, const char* stem,
+                                     const char* ename, int off, int kind);
+extern CC_C void emit_user_mult(FILE* F, const char* mults);
 extern CC_C void init_sdgtopo(FILE* F, int decl_flags);
 extern CC_C void init_sdginput(FILE* F, int decl_flags);
 extern CC_C void DECLARE_LIB_GLOBALS(FILE* F);

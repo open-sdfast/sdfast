@@ -15,6 +15,17 @@
 #include "sdfast.h"
 #include "sdfaprot.h"
 
+/* Set while emitting #define aliases into a C++ source file. The struct
+ * itself is written into the class header on a separate pass. */
+static int alias_only;
+
+/* Field aliases stay out of the class header. C still emits them next to
+ * the typedef. */
+static int emit_c_defines(void)
+{
+    return (Lang->flags & LANG_C_FAMILY) && !(Lang->flags & LANG_CLASS);
+}
+
 /*
  * For typed languages, call like this
  *       declare_sdginput_vars(f, DECL_STRUCT)
@@ -69,6 +80,12 @@ void declare_sdginput_vars(FILE *F,
         "inbpin1q", "inbpin2q", "inbpin3q", "inbrefq", "bodypinq", "bodyrefq", 
         NULL
     };
+
+    if (alias_only) {
+        do_defines(F, "ginput", vars, SysI.nl > 0, lvars);
+        do_defines(F, "ginput", ivars, SysI.nl > 0, livars);
+        return;
+    }
 
     if (!hascommon && declstruct)
         efprintf(F, Lang->struct_b, "ginput_t");
@@ -145,7 +162,7 @@ void declare_sdginput_vars(FILE *F,
 
     if (!hascommon && declstruct) {
         efprintf(F, Lang->struct_e, "ginput_t");
-        if (Lang->flags & LANG_C_FAMILY) {
+        if (emit_c_defines()) {
             do_defines(F, "ginput", vars, SysI.nl > 0, lvars);
             do_defines(F, "ginput", ivars, SysI.nl > 0, livars);
         }
@@ -186,6 +203,11 @@ void declare_sdgtopo_vars(FILE *F,
         NULL
     };
 
+    if (alias_only) {
+        do_defines(F, "gtopo", vars, SysI.nu > 0, uvars);
+        return;
+    }
+
     if (!hascommon && declstruct)
         efprintf(F, Lang->struct_b, "gtopo_t");
     
@@ -225,7 +247,7 @@ void declare_sdgtopo_vars(FILE *F,
 
     if (!hascommon && declstruct) {
         efprintf(F, Lang->struct_e, "gtopo_t");
-        if (Lang->flags & LANG_C_FAMILY)
+        if (emit_c_defines())
             do_defines(F, "gtopo", vars, SysI.nu > 0, uvars);
     }
 
@@ -255,6 +277,11 @@ void declare_sdgtemp_vars(FILE *F,
         NULL
     };
 
+    if (alias_only) {
+        do_defines(F, "gtemp", vars, 0, (char **)NULL);
+        return;
+    }
+
     if (!hascommon && declstruct)
         efprintf(F, Lang->struct_b, "gtemp_t");
     
@@ -279,7 +306,7 @@ void declare_sdgtemp_vars(FILE *F,
 
     if (!hascommon && declstruct) {
         efprintf(F, Lang->struct_e, "gtemp_t");
-        if (Lang->flags & LANG_C_FAMILY)
+        if (emit_c_defines())
             do_defines(F, "gtemp", vars, 0, (char **)NULL);
     }
 
@@ -340,6 +367,20 @@ void declare_sdgstate_vars(FILE *F,
         "vt23", "vt24", "vt25", "vt26", "vt26a", "vt27",
         NULL
     };
+
+    if (alias_only) {
+        int pi;
+        do_defines(F, "gstate", vars, SysI.nl > 0, lvars);
+        for (pi = 0; pi < SysI.s; pi++)
+            if (SysI.PseudoBodies[pi].jnt.JointKind == cPinJoint) {
+                char sdef[16], cdef[16];
+                snprintf(sdef, sizeof sdef, "s%d", pi);
+                snprintf(cdef, sizeof cdef, "c%d", pi);
+                efprintf(F, Lang->field_define_fmt, sdef, "gstate", sdef);
+                efprintf(F, Lang->field_define_fmt, cdef, "gstate", cdef);
+            }
+        return;
+    }
 
     if (!hascommon && declstruct)
         efprintf(F, Lang->struct_b, "gstate_t");
@@ -529,7 +570,7 @@ void declare_sdgstate_vars(FILE *F,
 
     if (!hascommon && declstruct) {
         efprintf(F, Lang->struct_e, "gstate_t");
-        if (Lang->flags & LANG_C_FAMILY) {
+        if (emit_c_defines()) {
             do_defines(F, "gstate", vars, SysI.nl > 0, lvars);
             for (i = 0; i < SysI.s; i++)
                 if (SysI.PseudoBodies[i].jnt.JointKind == cPinJoint) {
@@ -627,6 +668,20 @@ void declare_sdglhs_vars(FILE *F,
         "wmap", "multmap", "jpvt", "wsiz", "wrank", 
         NULL
     };
+
+    if (alias_only) {
+        do_defines(F, "glhs", vars, SysI.nl > 0, lvars);
+        if (sdfast_opt.formulation == OPT_ORDERN)
+            do_defines(F, "glhs", nvars, 0, (char **)NULL);
+        else
+            do_defines(F, "glhs", nnvars, 0, (char **)NULL);
+        if (sdfast_opt.formulation == OPT_KANE)
+            do_defines(F, "glhs", kvars, 0, (char **)NULL);
+        else
+            do_defines(F, "glhs", nkvars, 0, (char **)NULL);
+        do_defines(F, "glhs", ivars, 0, (char **)NULL);
+        return;
+    }
 
     if (!hascommon && declstruct)
         efprintf(F, Lang->struct_b, "glhs_t");
@@ -772,7 +827,7 @@ void declare_sdglhs_vars(FILE *F,
 
     if (!hascommon && declstruct) {
         efprintf(F, Lang->struct_e, "glhs_t");
-        if (Lang->flags & LANG_C_FAMILY) {
+        if (emit_c_defines()) {
             do_defines(F, "glhs", vars, SysI.nl > 0, lvars);
             if (sdfast_opt.formulation == OPT_ORDERN)
                  do_defines(F, "glhs", nvars, 0, (char **)NULL);
@@ -825,6 +880,11 @@ void declare_sdgrhs_vars(FILE *F,
         NULL
     };
 
+    if (alias_only) {
+        do_defines(F, "grhs", vars, 0, (char **)NULL);
+        return;
+    }
+
     if (!hascommon && declstruct)
         efprintf(F, Lang->struct_b, "grhs_t");
     
@@ -859,7 +919,7 @@ void declare_sdgrhs_vars(FILE *F,
 
     if (!hascommon && declstruct) {
         efprintf(F, Lang->struct_e, "grhs_t");
-        if (Lang->flags & LANG_C_FAMILY)
+        if (emit_c_defines())
             do_defines(F, "grhs", vars, 0, (char **)NULL);
     }
 
@@ -901,7 +961,7 @@ void declare_sdgerror_vars(FILE *F,
 
     if (!hascommon && declstruct) {
         efprintf(F, Lang->struct_e, "gerror_t");
-        if (Lang->flags & LANG_C_FAMILY)
+        if (emit_c_defines())
             do_defines(F, "gerror", vars, 0, (char **)0);
     }
 
@@ -1001,6 +1061,23 @@ void do_common(FILE *F,
  * structure and a list of variable names.  If `cond' is true, we'll
  * also generate defines for the list of conditional variable names.
  */
+/* #define q (sdgstate_.q_) and the rest, into a C++ source file.
+ * The structs themselves are members of the class, so the aliases must
+ * not be written into the header. */
+void emit_state_aliases(FILE *F)
+{
+    if (!(Lang->flags & LANG_CLASS))
+        return;
+    alias_only = 1;
+    declare_sdginput_vars(F, DECL_STRUCT);
+    declare_sdgtopo_vars(F, DECL_STRUCT);
+    declare_sdgtemp_vars(F, DECL_STRUCT);
+    declare_sdgstate_vars(F, DECL_STRUCT);
+    declare_sdglhs_vars(F, DECL_STRUCT);
+    declare_sdgrhs_vars(F, DECL_STRUCT);
+    alias_only = 0;
+}
+
 void do_defines(FILE *F,
            char *sname,
            char *vnames[],

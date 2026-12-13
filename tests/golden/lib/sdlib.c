@@ -19,10 +19,10 @@ Generated TIMESTAMP by SD/FAST, Kane's formulation
 typedef struct {
     int lasterr_,lastrou_;
 } sdgerror_t;
-#define lasterr (sdgerror.lasterr_)
-#define lastrou (sdgerror.lastrou_)
+#define lasterr (sdgerror_.lasterr_)
+#define lastrou (sdgerror_.lastrou_)
 
-sdgerror_t sdgerror = {
+sdgerror_t sdgerror_ = {
 /* Error parameters
 */
     /* lasterr */ 0,

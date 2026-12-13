@@ -649,7 +649,10 @@ static void declare_proc_va(FILE* F, unsigned decl_flags, va_list* argptr)
 
     if (Lang == &ADSIM_language_decl)
         Lang = &ADSIM_language;
-    if (decl_flags & DECL_PACKED)
+    /* The header prototype is a second walk of the same packed
+     * arguments. Freeing them there would leave the definition
+     * reading freed records. The definition pass frees the list. */
+    if ((decl_flags & DECL_PACKED) && !(decl_flags & DECL_FORWARD))
         free_packedvars();
 }
 

@@ -101,10 +101,18 @@ void PRINT_ERRSTUFF(FILE *F)
 void PRINT_SDERROR(FILE *F)
 {
     /* Print the sderror(routine,errnum) routine. */
-    declare_proc(F, 0, "error", 
-      VT_INTEGER|VT_BYREF, "routine",
-      VT_DUP|VT_BYREF,           "errnum",
-      0);
+    cpp_undef_func_macro(F, "error");
+    if (Lang->flags & LANG_CLASS)
+        declare_proc(F, 0, "error",
+          VT_TYPENAME, "Error&", "err_",
+          VT_INTEGER|VT_BYREF, "routine",
+          VT_DUP|VT_BYREF, "errnum",
+          0);
+    else
+        declare_proc(F, 0, "error",
+          VT_INTEGER|VT_BYREF, "routine",
+          VT_DUP|VT_BYREF, "errnum",
+          0);
     if (proto_only)
         goto ansi_proto_PRINT_SDERROR_1;
 
@@ -112,18 +120,29 @@ void PRINT_SDERROR(FILE *F)
     declare_sdgerror_vars(F, DECL_NODSYM);
     efprintf(F, Lang->proc_dend);
     efprintf(F, Lang->proc_sbegin);
+    cpp_error_field_aliases(F, 1);
 
     SETREF("errnum", "lasterr");
     SETREF("routine", "lastrou");
 
-    efprintf(F, Lang->proc_end); 
+    cpp_error_field_aliases(F, 0);
+    efprintf(F, Lang->proc_end);
     ansi_proto_PRINT_SDERROR_1: ;
+    cpp_restore_func_macro(F, "error");
 }
 
 void PRINT_SDPRINTERR(FILE *F)
 {
     /* Print the sdprinterr(fnum) routine. */
-    if (Lang->flags & LANG_C_FAMILY) {
+    cpp_undef_func_macro(F, "printerr");
+    if (Lang->flags & LANG_CLASS) {
+        declare_proc(F, 0, "printerr",
+          VT_TYPENAME, "Error&", "err_",
+          VT_TYPENAME|VT_BYREF, "FILE", "fnum",
+          0);
+    if (proto_only)
+        goto ansi_proto_PRINT_SDPRINTERR_1;
+    } else if (Lang->flags & LANG_C_FAMILY) {
         declare_proc(F, 0, "printerr", 
           VT_TYPENAME|VT_BYREF, "FILE", "fnum",
           0);
@@ -148,16 +167,25 @@ void PRINT_SDPRINTERR(FILE *F)
     efprintf(F, Lang->proc_dend);
     efprintf(F, Lang->proc_sbegin);
 
+    cpp_error_field_aliases(F, 1);
     CALL("%@Aprerrmsg(fnum,lastrou,lasterr)");
+    cpp_error_field_aliases(F, 0);
     efprintf(F, Lang->proc_end); 
     ansi_proto_PRINT_SDPRINTERR_1: ;
+    cpp_restore_func_macro(F, "printerr");
 }
 
 void PRINT_SDCLEARERR(FILE *F)
 {
     /* Print the sdclearerr() routine. */
-    declare_proc(F, 0, "clearerr", 
-      0);
+    cpp_undef_func_macro(F, "clearerr");
+    if (Lang->flags & LANG_CLASS)
+        declare_proc(F, 0, "clearerr",
+          VT_TYPENAME, "Error&", "err_",
+          0);
+    else
+        declare_proc(F, 0, "clearerr",
+          0);
     if (proto_only)
         goto ansi_proto_PRINT_SDCLEARERR_1;
 
@@ -165,12 +193,15 @@ void PRINT_SDCLEARERR(FILE *F)
     declare_sdgerror_vars(F, DECL_NODSYM);
     efprintf(F, Lang->proc_dend);
     efprintf(F, Lang->proc_sbegin);
+    cpp_error_field_aliases(F, 1);
 
     ISET("lasterr", 0);
     ISET("lastrou", 0);
 
-    efprintf(F, Lang->proc_end); 
+    cpp_error_field_aliases(F, 0);
+    efprintf(F, Lang->proc_end);
     ansi_proto_PRINT_SDCLEARERR_1: ;
+    cpp_restore_func_macro(F, "clearerr");
 }
 
 /* Print the sdseterr() routine (internal use only). 
@@ -180,10 +211,18 @@ void PRINT_SDCLEARERR(FILE *F)
  */
 void PRINT_SDSETERR(FILE *F)
 {
-    declare_proc(F, 0, "seterr", 
-      VT_INTEGER, "routine",
-      VT_DUP,          "errnum",
-      0);
+    cpp_undef_func_macro(F, "seterr");
+    if (Lang->flags & LANG_CLASS)
+        declare_proc(F, 0, "seterr",
+          VT_TYPENAME, "Error&", "err_",
+          VT_INTEGER, "routine",
+          VT_DUP, "errnum",
+          0);
+    else
+        declare_proc(F, 0, "seterr",
+          VT_INTEGER, "routine",
+          VT_DUP, "errnum",
+          0);
     if (proto_only)
         goto ansi_proto_PRINT_SDSETERR_1;
 
@@ -191,6 +230,7 @@ void PRINT_SDSETERR(FILE *F)
     declare_sdgerror_vars(F, DECL_NODSYM);
     efprintf(F, Lang->proc_dend);
     efprintf(F, Lang->proc_sbegin);
+    cpp_error_field_aliases(F, 1);
 
     IF("lasterr", EQ, "0");
     THEN
@@ -198,8 +238,10 @@ void PRINT_SDSETERR(FILE *F)
         SET("lastrou", "routine");
     ENDIF;
 
-    efprintf(F, Lang->proc_end); 
+    cpp_error_field_aliases(F, 0);
+    efprintf(F, Lang->proc_end);
     ansi_proto_PRINT_SDSETERR_1: ;
+    cpp_restore_func_macro(F, "seterr");
 }
 
 /* Print the sdchkbnum, sdchkjnum, etc. routines (internal use only). 

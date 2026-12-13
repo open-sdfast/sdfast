@@ -217,7 +217,7 @@ static void check_table(void)
 
     expect_streq("ANSI header suffix", ANSIC_language.header_suffix, ".h");
     expect_streq("C++ header suffix", Cpp_language.header_suffix, ".hpp");
-    expect_true("ANSI inst suffix empty", ANSIC_language.inst_suffix[0] == '\0');
+    expect_streq("ANSI inst suffix", ANSIC_language.inst_suffix, "_");
     expect_streq("C++ inst suffix", Cpp_language.inst_suffix, "_");
 
     expect_streq("ANSI header open", ANSIC_language.header_b,
@@ -260,7 +260,7 @@ static void check_table(void)
     SET_LANGUAGE(&ANSIC_language);
     efprintf_reset_state();
     esprintf(buf, ANSIC_language.field_define_fmt, "q", "gstate", "q");
-    expect_streq("ANSI field define", buf, "#define q (sdgstate.q_)\n");
+    expect_streq("ANSI field define", buf, "#define q (sdgstate_.q_)\n");
     efprintf_reset_state();
     esprintf(buf, ANSIC_language.integ_func_type);
     expect_streq("ANSI integ func", buf,
@@ -276,12 +276,12 @@ static void check_table(void)
     efprintf_reset_state();
     esprintf(buf, Cpp_language.integ_func_type);
     expect_streq("C++ integ func", buf,
-                 "const std::function<void(double , double [], "
-                 "double [], double [], int*)>&");
+                 "const std::function<void(double , double *, "
+                 "double *, double *, int*)>&");
     efprintf_reset_state();
     esprintf(buf, Cpp_language.root_func_type);
     expect_streq("C++ root func", buf,
-                 "const std::function<void(double [], double [], double [])>&");
+                 "const std::function<void(double *, double *, double *)>&");
 }
 
 static struct user_type g_arr;
@@ -392,8 +392,7 @@ static void check_declarations(void)
     free(text);
 
     text = capture_decl(emit_instance);
-    expect_contains("ANSI instance", text, "sdgstate");
-    expect_absent("ANSI instance suffix", text, "sdgstate_");
+    expect_contains("ANSI instance", text, "sdgstate_");
     free(text);
 
     SET_LANGUAGE(&Cpp_language);
@@ -456,8 +455,8 @@ static void check_declarations(void)
     /* The std::function type is longer than the line limit, so the
      * name can sit on the following line. */
     expect_contains("C++ callback type", text,
-                    "const std::function<void(double , double [], "
-                    "double [], double [], int*)>&");
+                    "const std::function<void(double , double *, "
+                    "double *, double *, int*)>&");
     expect_contains("C++ callback name", text, "func");
     expect_absent("C++ callback not a pointer", text, "(*func)");
     expect_absent("C++ library callback unqualified", text, "::sdvinteg");

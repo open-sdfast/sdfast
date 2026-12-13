@@ -6,7 +6,10 @@
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <iostream>
+#include <map>
+#include <regex>
 #include <sstream>
 
 namespace {
@@ -518,6 +521,396 @@ bool compare_number_lists(const std::vector<double>& actual,
 
 namespace {
 
+std::string strip_comments(const std::string& text) {
+  std::string out;
+  out.reserve(text.size());
+  for (size_t i = 0; i < text.size();) {
+    if (text[i] == '"' ) {
+      out.push_back(text[i++]);
+      while (i < text.size() && text[i] != '"') {
+        out.push_back(text[i]);
+        if (text[i] == '\\' && i + 1 < text.size())
+          out.push_back(text[++i]);
+        ++i;
+      }
+      if (i < text.size())
+        out.push_back(text[i++]);
+      continue;
+    }
+    if (i + 1 < text.size() && text[i] == '/' && text[i + 1] == '/') {
+      i += 2;
+      while (i < text.size() && text[i] != '\n')
+        ++i;
+      continue;
+    }
+    if (i + 1 < text.size() && text[i] == '/' && text[i + 1] == '*') {
+      i += 2;
+      while (i + 1 < text.size() &&
+             !(text[i] == '*' && text[i + 1] == '/'))
+        ++i;
+      if (i + 1 < text.size())
+        i += 2;
+      continue;
+    }
+    out.push_back(text[i++]);
+  }
+  return out;
+}
+
+std::string regex_rewrite(const std::string& text, const std::regex& re,
+                          const std::function<std::string(const std::smatch&)>& fn) {
+  std::string out;
+  size_t last = 0;
+  for (auto it = std::sregex_iterator(text.begin(), text.end(), re);
+       it != std::sregex_iterator(); ++it) {
+    const std::smatch& m = *it;
+    out.append(text, last, static_cast<size_t>(m.position()) - last);
+    out += fn(m);
+    last = static_cast<size_t>(m.position() + m.length());
+  }
+  out.append(text, last, std::string::npos);
+  return out;
+}
+
+// &name[offset], including offset 0. That is what %Rname%(n%) prints.
+std::string rewrite_subspans(const std::string& text) {
+  static const std::regex re(
+      R"(std::span\s*<[^<>]*>\s*\(\s*std::span\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*\.subspan\s*\(\s*(\d+)\s*\)\s*\.data\s*\(\s*\)\s*,\s*[^()]*\))");
+  return regex_rewrite(text, re, [](const std::smatch& m) {
+    return "&" + m[1].str() + "[" + m[2].str() + "]";
+  });
+}
+
+// A whole object C passed by name, narrowed to a smaller span.
+std::string rewrite_rebinds(const std::string& text) {
+  static const std::regex re(
+      R"(std::span\s*<[^<>]*>\s*\(\s*std::span\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*\.data\s*\(\s*\)\s*,\s*[^()]*\))");
+  return regex_rewrite(text, re, [](const std::smatch& m) {
+    return m[1].str();
+  });
+}
+
+std::string rewrite_lambdas(const std::string& text) {
+  const std::string key = "[this]";
+  std::string out;
+  size_t i = 0;
+  while (i < text.size()) {
+    size_t j = text.find(key, i);
+    if (j == std::string::npos) {
+      out.append(text, i, std::string::npos);
+      break;
+    }
+    size_t brace = text.find('{', j);
+    if (brace == std::string::npos) {
+      out.append(text, i, std::string::npos);
+      break;
+    }
+    size_t name_at = brace + 1;
+    while (name_at < text.size() &&
+           std::isspace(static_cast<unsigned char>(text[name_at])))
+      ++name_at;
+    size_t name_end = name_at;
+    while (name_end < text.size() &&
+           (std::isalnum(static_cast<unsigned char>(text[name_end])) ||
+            text[name_end] == '_'))
+      ++name_end;
+    if (name_end == name_at || name_end >= text.size() || text[name_end] != '(') {
+      out.append(text, i, j + key.size() - i);
+      i = j + key.size();
+      continue;
+    }
+    int depth = 0;
+    size_t k = brace;
+    for (; k < text.size(); ++k) {
+      if (text[k] == '{')
+        ++depth;
+      else if (text[k] == '}') {
+        --depth;
+        if (depth == 0) {
+          ++k;
+          break;
+        }
+      }
+    }
+    out.append(text, i, j - i);
+    out.append(text, name_at, name_end - name_at);
+    i = k;
+  }
+  return out;
+}
+
+std::string rewrite_callbacks(const std::string& text) {
+  static const std::regex re(
+      R"(if\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*\1\s*\(\s*\*this\s*,\s*)");
+  return regex_rewrite(text, re, [](const std::smatch& m) {
+    return m[1].str() + "(";
+  });
+}
+
+std::string rewrite_data(const std::string& text) {
+  static const std::regex re(
+      R"(\b([A-Za-z_][A-Za-z0-9_]*)\s*\.data\s*\(\s*\))");
+  return regex_rewrite(text, re, [](const std::smatch& m) {
+    return m[1].str();
+  });
+}
+
+std::string prepare_cpp(std::string text) {
+  text = strip_comments(std::move(text));
+  text = rewrite_lambdas(std::move(text));
+  text = rewrite_subspans(std::move(text));
+  text = rewrite_rebinds(std::move(text));
+  text = rewrite_callbacks(std::move(text));
+  text = rewrite_data(std::move(text));
+  return text;
+}
+
+void skip_string(const std::string& s, size_t& i) {
+  if (i >= s.size() || s[i] != '"')
+    return;
+  ++i;
+  while (i < s.size() && s[i] != '"') {
+    if (s[i] == '\\' && i + 1 < s.size())
+      i += 2;
+    else
+      ++i;
+  }
+  if (i < s.size())
+    ++i;
+}
+
+size_t find_function_body(const std::string& s, size_t paren) {
+  int depth = 0;
+  for (size_t i = paren; i < s.size(); ++i) {
+    if (s[i] == '"') {
+      skip_string(s, i);
+      if (i == 0)
+        break;
+      --i;
+      continue;
+    }
+    if (s[i] == '(')
+      ++depth;
+    else if (s[i] == ')')
+      --depth;
+    else if (s[i] == '{' && depth == 0)
+      return i;
+    else if (s[i] == ';' && depth == 0)
+      return std::string::npos;
+  }
+  return std::string::npos;
+}
+
+size_t match_brace(const std::string& s, size_t open) {
+  int depth = 0;
+  for (size_t i = open; i < s.size(); ++i) {
+    if (s[i] == '"') {
+      skip_string(s, i);
+      if (i == 0)
+        break;
+      --i;
+      continue;
+    }
+    if (s[i] == '{')
+      ++depth;
+    else if (s[i] == '}') {
+      --depth;
+      if (depth == 0)
+        return i;
+    }
+  }
+  return std::string::npos;
+}
+
+std::string clean_body(std::string body) {
+  const auto flags = std::regex::ECMAScript | std::regex::multiline;
+  static const std::regex defines(R"(^[ \t]*#(?:define|undef)[^\n]*\n)",
+                                  flags);
+  static const std::regex step(
+      R"(^[ \t]*static[ \t]+(?:double|float)[ \t]+step[ \t]*;[ \t]*\n)",
+      flags);
+  body = std::regex_replace(body, defines, "");
+  body = std::regex_replace(body, step, "");
+  return body;
+}
+
+struct FuncBody {
+  std::string name;
+  std::string body;
+  size_t begin = 0;
+  size_t end = 0;
+};
+
+std::vector<FuncBody> extract_functions(const std::string& text) {
+  static const std::regex same_line(
+      R"((?:^|\n)(?:void|int|double|float)[ \t]+(?:([A-Za-z_][A-Za-z0-9_]*)::)?([A-Za-z_][A-Za-z0-9_]*)[ \t]*\()");
+  static const std::regex split_line(
+      R"((?:^|\n)(?:void|int|double|float)[ \t]*\n[ \t]*(?:([A-Za-z_][A-Za-z0-9_]*)::)?([A-Za-z_][A-Za-z0-9_]*)[ \t]*\()");
+  std::vector<FuncBody> found;
+  auto collect = [&](const std::regex& re) {
+    for (auto it = std::sregex_iterator(text.begin(), text.end(), re);
+         it != std::sregex_iterator(); ++it) {
+      const std::smatch& m = *it;
+      std::string cls = m[1].str();
+      std::string name = m[2].str();
+      if (!cls.empty() && cls == name)
+        continue;
+      size_t paren = static_cast<size_t>(m.position() + m.length() - 1);
+      size_t open = find_function_body(text, paren);
+      if (open == std::string::npos)
+        continue;
+      size_t close = match_brace(text, open);
+      if (close == std::string::npos)
+        continue;
+      FuncBody fn;
+      fn.name = std::move(name);
+      fn.begin = static_cast<size_t>(m.position());
+      fn.end = close + 1;
+      fn.body = clean_body(text.substr(open + 1, close - open - 1));
+      found.push_back(std::move(fn));
+    }
+  };
+  collect(same_line);
+  collect(split_line);
+  std::sort(found.begin(), found.end(),
+            [](const FuncBody& a, const FuncBody& b) {
+              return a.begin < b.begin;
+            });
+  std::vector<FuncBody> out;
+  for (auto& fn : found) {
+    bool inside = false;
+    for (const auto& kept : out) {
+      if (fn.begin >= kept.begin && fn.begin < kept.end) {
+        inside = true;
+        break;
+      }
+    }
+    if (!inside)
+      out.push_back(std::move(fn));
+  }
+  return out;
+}
+
+std::string grab_initializer(const std::string& text, const char* stem) {
+  const std::string key = std::string(stem) + "_";
+  size_t pos = 0;
+  while ((pos = text.find(key, pos)) != std::string::npos) {
+    size_t i = pos + key.size();
+    while (i < text.size() &&
+           std::isspace(static_cast<unsigned char>(text[i])))
+      ++i;
+    if (i < text.size() && text[i] == '=') {
+      ++i;
+      while (i < text.size() &&
+             std::isspace(static_cast<unsigned char>(text[i])))
+        ++i;
+    }
+    if (i < text.size() && text[i] == '{') {
+      size_t close = match_brace(text, i);
+      if (close == std::string::npos)
+        return {};
+      return text.substr(i, close - i + 1);
+    }
+    pos += key.size();
+  }
+  return {};
+}
+
+std::vector<std::string> alias_lines(const std::string& text) {
+  std::vector<std::string> out;
+  size_t i = 0;
+  while (i < text.size()) {
+    size_t nl = text.find('\n', i);
+    size_t len = (nl == std::string::npos ? text.size() : nl) - i;
+    std::string line = text.substr(i, len);
+    if (line.find("#define") != std::string::npos &&
+        line.find("(sdg") != std::string::npos) {
+      size_t b = 0;
+      while (b < line.size() &&
+             std::isspace(static_cast<unsigned char>(line[b])))
+        ++b;
+      size_t e = line.size();
+      while (e > b && std::isspace(static_cast<unsigned char>(line[e - 1])))
+        --e;
+      out.push_back(line.substr(b, e - b));
+    }
+    if (nl == std::string::npos)
+      break;
+    i = nl + 1;
+  }
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
+} // namespace
+
+bool compare_cpp_to_c(const std::string& cpp_in, const std::string& c_in,
+                      const CompareOptions& opt, std::string& report,
+                      bool check_initializers) {
+  std::string cpp = prepare_cpp(cpp_in);
+  std::string c = strip_comments(c_in);
+  std::ostringstream out;
+  bool ok = true;
+
+  if (check_initializers) {
+    auto cpp_alias = alias_lines(cpp);
+    auto c_alias = alias_lines(c);
+    if (cpp_alias != c_alias) {
+      ok = false;
+      out << "field aliases differ (" << c_alias.size() << " C, "
+          << cpp_alias.size() << " C++)\n";
+    }
+    for (const char* stem : {"sdgtopo", "sdginput"}) {
+      std::string got = grab_initializer(cpp, stem);
+      std::string want = grab_initializer(c, stem);
+      if (got.empty() || want.empty()) {
+        ok = false;
+        out << "missing " << stem << " initializer (C++ " << !got.empty()
+            << ", C " << !want.empty() << ")\n";
+        continue;
+      }
+      std::string one;
+      if (!compare_texts(got, want, opt, one)) {
+        ok = false;
+        out << stem << " initializer\n" << one;
+      }
+    }
+  }
+
+  auto cpp_fns = extract_functions(cpp);
+  auto c_fns = extract_functions(c);
+  std::map<std::string, const FuncBody*> cpp_by;
+  std::map<std::string, const FuncBody*> c_by;
+  for (const auto& fn : cpp_fns)
+    cpp_by[fn.name] = &fn;
+  for (const auto& fn : c_fns)
+    c_by[fn.name] = &fn;
+  for (const auto& [name, fn] : c_by) {
+    auto it = cpp_by.find(name);
+    if (it == cpp_by.end()) {
+      ok = false;
+      out << "C function missing from C++: " << name << "\n";
+      continue;
+    }
+    std::string one;
+    if (!compare_texts(it->second->body, fn->body, opt, one)) {
+      ok = false;
+      out << name << "\n" << one;
+    }
+  }
+  for (const auto& [name, fn] : cpp_by) {
+    (void)fn;
+    if (!c_by.count(name)) {
+      ok = false;
+      out << "C++ function missing from C: " << name << "\n";
+    }
+  }
+  report = out.str();
+  return ok;
+}
+
+namespace {
+
 int expect_match(const std::string& name, const std::string& actual,
                  const std::string& golden, bool should_pass,
                  const CompareOptions& opt = {}) {
@@ -600,6 +993,56 @@ int comparator_self_check() {
       n1.find("/tmp/one/") != std::string::npos) {
     std::cerr << "[FAIL] selfcheck normalize left a volatile fragment\n"
               << n1;
+    rc |= 1;
+  }
+
+  const char* cpp_fn =
+      "void Pend::sdstatfunc() {\n"
+      "    if (sduforce)\n"
+      "        sduforce(*this, t, "
+      "std::span<const double, kNq>(std::span(pos).data(), kNq), "
+      "std::span<const double, kNu>(std::span(param).subspan(0).data(), kNu));\n"
+      "    sdroot([this](double* vars, double* param, double* resid) {\n"
+      "        sdstatfunc(std::span<double, 1>(vars, 1)); }, state.data(), param);\n"
+      "    static double step;\n"
+      "}\n"
+      "Pend::Pend()\n"
+      "    : sdgtopo_{\n"
+      "    1,\n"
+      "    -9.8,\n"
+      "},\n"
+      "      sdginput_{\n"
+      "    3,\n"
+      "}\n"
+      "#define q (sdgstate_.q_)\n";
+  const char* c_fn =
+      "void sdstatfunc() {\n"
+      "    sduforce(t, pos, &param[0]);\n"
+      "    sdroot(sdstatfunc, state, param);\n"
+      "}\n"
+      "sdgtopo_t sdgtopo_ = {\n"
+      "    1,\n"
+      "    -9.8,\n"
+      "};\n"
+      "sdginput_t sdginput_ = {\n"
+      "    3,\n"
+      "};\n"
+      "#define q (sdgstate_.q_)\n";
+  std::string cpp_report;
+  if (!compare_cpp_to_c(cpp_fn, c_fn, {}, cpp_report, true)) {
+    std::cerr << "[FAIL] selfcheck cpp body\n" << cpp_report;
+    rc |= 1;
+  }
+  const char* cpp_bad =
+      "void Pend::sdstate() {\n"
+      "    gk = -9.81;\n"
+      "}\n";
+  const char* c_bad =
+      "void sdstate() {\n"
+      "    gk = -9.8;\n"
+      "}\n";
+  if (compare_cpp_to_c(cpp_bad, c_bad, {}, cpp_report, false)) {
+    std::cerr << "[FAIL] selfcheck cpp coefficient should differ\n";
     rc |= 1;
   }
 

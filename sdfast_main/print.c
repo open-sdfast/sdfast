@@ -17,6 +17,131 @@
 #include "sderror.h"
 #include "../calc/gencode.h"
 
+int lang_is_class(void)
+{
+    return (Lang->flags & LANG_CLASS) != 0;
+}
+
+const char* lang_float_name(void)
+{
+    return gSinglePrecision ? "float" : "double";
+}
+
+/* Address form. C prints this argument as &name[offset], including
+ * offset 0. The golden normalizer turns the expression back into that. */
+void cxx_span_view(char* dst, size_t n, const char* elem,
+                   const char* name, int offset, const char* extent)
+{
+    snprintf(dst, n,
+             "std::span<%s, %s>(std::span(%s).subspan(%d).data(), %s)",
+             elem, extent, name, offset, extent);
+}
+
+/* Whole-object form. C prints the bare name. Used when a larger span
+ * has to be narrowed, and also when the extents already match. */
+void cxx_span_rebind(char* dst, size_t n, const char* elem,
+                     const char* name, const char* extent)
+{
+    snprintf(dst, n,
+             "std::span<%s, %s>(std::span(%s).data(), %s)",
+             elem, extent, name, extent);
+}
+
+void cxx_emit_stmt(FILE* F, const char* stmt)
+{
+    efprintf(F, "%s%;\n", stmt);
+}
+
+/* Model and library sources call sdseterr(n, m). The macro adds err_
+ * so the statement text stays the same as the C output. */
+void emit_err_forward_macros(FILE* F)
+{
+    if (!(Lang->flags & LANG_CLASS))
+        return;
+    efprintf(F, "#define %sseterr(...) sdfast::%sseterr(err_, __VA_ARGS__)\n",
+             gPrefix, gPrefix);
+    efprintf(F, "#define %serror(...) sdfast::%serror(err_, __VA_ARGS__)\n",
+             gPrefix, gPrefix);
+    efprintf(F, "#define %sprinterr(fnum) sdfast::%sprinterr(err_, fnum)\n",
+             gPrefix, gPrefix);
+    efprintf(F, "#define %sclearerr() sdfast::%sclearerr(err_)\n",
+             gPrefix, gPrefix);
+    efprintf(F, "#define %svrot(...) sdfast::%svrot(err_, __VA_ARGS__)\n",
+             gPrefix, gPrefix);
+}
+
+void cpp_undef_func_macro(FILE* F, const char* stem)
+{
+    if ((Lang->flags & LANG_CLASS) && !proto_only)
+        efprintf(F, "#undef %s%s\n", gPrefix, stem);
+}
+
+void cpp_restore_func_macro(FILE* F, const char* stem)
+{
+    if (!(Lang->flags & LANG_CLASS) || proto_only)
+        return;
+    if (strcmp(stem, "clearerr") == 0)
+        efprintf(F, "#define %sclearerr() sdfast::%sclearerr(err_)\n",
+                 gPrefix, gPrefix);
+    else if (strcmp(stem, "printerr") == 0)
+        efprintf(F,
+                 "#define %sprinterr(fnum) sdfast::%sprinterr(err_, fnum)\n",
+                 gPrefix, gPrefix);
+    else
+        efprintf(F, "#define %s%s(...) sdfast::%s%s(err_, __VA_ARGS__)\n",
+                 gPrefix, stem, gPrefix, stem);
+}
+
+void emit_user_constraint(FILE* F, const char* stem, const char* ename,
+                          int off, int kind)
+{
+    char q[220], u[220], ud[220], e[220], args[900], buf[1100];
+    const char* t = lang_float_name();
+    const char* tc = gSinglePrecision ? "const float" : "const double";
+
+    cxx_span_rebind(q, sizeof q, tc, "q", "kNq");
+    cxx_span_rebind(u, sizeof u, tc, "u", "kNu");
+    cxx_span_rebind(ud, sizeof ud, tc, "udot", "kNu");
+    cxx_span_view(e, sizeof e, t, ename, off, "kNuserc");
+    if (kind == 0)
+        snprintf(args, sizeof args, "curtim, %s, %s", q, e);
+    else if (kind == 1)
+        snprintf(args, sizeof args, "curtim, %s, %s, %s", q, u, e);
+    else
+        snprintf(args, sizeof args, "curtim, %s, %s, %s, %s", q, u, ud, e);
+    snprintf(buf, sizeof buf, "if (%s%s)\n    %s%s(*this, %s)",
+             gPrefix, stem, gPrefix, stem, args);
+    cxx_emit_stmt(F, buf);
+}
+
+void emit_user_mult(FILE* F, const char* mults)
+{
+    char q[220], u[220], m[240], args[800], buf[1100];
+    const char* t = lang_float_name();
+    const char* tc = gSinglePrecision ? "const float" : "const double";
+
+    cxx_span_rebind(q, sizeof q, tc, "q", "kNq");
+    cxx_span_rebind(u, sizeof u, tc, "u", "kNu");
+    cxx_span_rebind(m, sizeof m, t, mults, "kNuserc");
+    snprintf(args, sizeof args, "curtim, %s, %s, %s", q, u, m);
+    snprintf(buf, sizeof buf, "if (%suconsfrc)\n    %suconsfrc(*this, %s)",
+             gPrefix, gPrefix, args);
+    cxx_emit_stmt(F, buf);
+}
+
+void cpp_error_field_aliases(FILE* F, int on)
+{
+    if (!(Lang->flags & LANG_CLASS) || proto_only)
+        return;
+    if (on) {
+        efprintf(F, "#define lasterr (err_.lasterr_)\n");
+        efprintf(F, "#define lastrou (err_.lastrou_)\n");
+    } else {
+        efprintf(F, "#undef lasterr\n");
+        efprintf(F, "#undef lastrou\n");
+    }
+}
+
 /* PRINT_SUBR_STAMP 
  * 
  * Print time, date and copyright stamps into a subroutine or at the

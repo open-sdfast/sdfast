@@ -94,7 +94,14 @@ void PRINT_SDRESID(FILE *F,
     lasg += SysI.s;
 
     if (SysI.nc) {
-        CALL1("%Averr(%Rresid%(%@d%))", SysI.nq+SysI.s);
+        if (lang_is_class()) {
+            char e[240], buf[400];
+            cxx_span_view(e, sizeof e, lang_float_name(), "resid",
+                          SysI.nq + SysI.s, "kNc");
+            snprintf(buf, sizeof buf, "%sverr(%s)", gPrefix, e);
+            cxx_emit_stmt(F, buf);
+        } else
+            CALL1("%Averr(%Rresid%(%@d%))", SysI.nq+SysI.s);
 
         /* Stabilize position errors with Baumgarte's help. */
         if (!IS_ZERO(VAL(SysI.stabpos))) {

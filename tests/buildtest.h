@@ -34,7 +34,7 @@ inline SdOutputNames sd_output_names(const std::string& lang,
   n.sar = base + "_sar" + n.ext;
   n.info = base + "_info";
   n.lib = "sdlib" + n.ext;
-  n.defs = base + "_defs.h";
+  n.defs = base + (lang == "cpp" ? "_defs.hpp" : "_defs.h");
   return n;
 }
 
@@ -77,6 +77,11 @@ inline std::string generated_object(const std::string& compiler,
 int compile_generated_c(const std::string& compiler,
                         const std::string& workdir,
                         const std::vector<std::string>& sources);
+
+// Compile generated C++20. sources are names relative to workdir.
+int compile_generated_cpp(const std::string& compiler,
+                          const std::string& workdir,
+                          const std::vector<std::string>& sources);
 
 // ANSI C model header: prefix_NQ / prefix_NU and the other size macros
 // must match sdinfo and the sdgtopo initializer.
