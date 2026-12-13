@@ -32,6 +32,8 @@
 #define VT_DSYM         0x2000   /* declare a symbol of this type */
 #define VT_COND         0x4000   /* conditional declaration */
 #define VT_SARRAY       0x8000   /* array with dimensions given as strings */
+#define VT_CONST        0x10000  /* 1D span parameter is const. Kept across
+                                    VT_USER expansion. C does not set it. */
 
 /* Holds user-defined type.  If array, dimensions will either be integers
    or strings according as type&VT_ARRAY or type&VT_SARRAY. */
@@ -52,3 +54,9 @@
 #define DECL_PACKED      0x1000  /* passed-in vars will be packed in structs */
 
 #include <stdio.h>
+
+/* sdvinteg/sdfinteg/sdroot callback formal.
+ * C keeps a function pointer. LANG_CLASS uses the language's
+ * std::function type string as a VT_TYPENAME (the '&' is in the string). */
+struct packedvar_s* pack_func_param(const char* name,
+                                    const char* type_or_proto);

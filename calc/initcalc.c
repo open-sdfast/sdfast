@@ -33,6 +33,7 @@ pExpr gMatrixZero;
 pExpr gMatrixIdent;
 
 char  gPrefix[33];
+char  gClassName[64];
 
 /* User-supplied global values (set in INIT_CALC) */
 long gMaxExprLen;        /* Max length of printed expr. */
@@ -158,6 +159,22 @@ void SET_PREFIX(char *Prefix)
     /* gPrefix is 33 bytes. Keep a terminator even if Prefix is longer. */
     strncpy(gPrefix, Prefix, sizeof gPrefix - 1);
     gPrefix[sizeof gPrefix - 1] = '\0';
+}
+
+/* SET_CLASS_NAME
+ *
+ * Model class used to qualify out-of-line methods (Fbar::sdstate).
+ * Empty means do not qualify. The library clears this because its
+ * routines live in namespace sdfast, not on the model class.
+ */
+void SET_CLASS_NAME(const char *name)
+{
+    if (!name) {
+        gClassName[0] = '\0';
+        return;
+    }
+    strncpy(gClassName, name, sizeof gClassName - 1);
+    gClassName[sizeof gClassName - 1] = '\0';
 }
 
 /* fatal(s)

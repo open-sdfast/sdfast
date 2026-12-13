@@ -113,8 +113,9 @@
 void PRINT_SDINTEG(FILE *F)
 {
     char str_flt0[10], lowlmt[10];
-    char integ_func_proto[128];
-    esprintf(integ_func_proto, "%t, %t[], %t[], %t[], int*");
+    char integ_func_proto[256];
+    /* integ_func_type is an esprintf format (%t expands to double/float). */
+    esprintf(integ_func_proto, Lang->integ_func_type);
 
     esprintf(str_flt0, "%r", 0.);
     esprintf(lowlmt, "%@d", 0);
@@ -143,8 +144,7 @@ void PRINT_SDINTEG(FILE *F)
  */
 
     declare_proc(F, DECL_PACKED, "rk4m",
-      packvar(VT_PROCNAME,                 "func",
-              integ_func_proto),
+      pack_func_param("func", integ_func_proto),
       packvar(VT_REAL,                  "time"),
       packvar(VT_SARRAY,                   "st",   "neq",              NULL),
       packvar(VT_DUP,                      "dst0"), 
@@ -243,18 +243,32 @@ void PRINT_SDINTEG(FILE *F)
     efprintf(F, "\n%{\
 A fixed-step integrator.  Work should be dimensioned 4*neq.%}\n");
 
-    declare_proc(F, 0,  "finteg",
-      VT_PROCNAME,      "func", integ_func_proto,
-      VT_REAL|VT_BYREF,        "time",
-      VT_SARRAY,           "st", "neq", NULL,
-      VT_DUP,                "dst",
-      VT_SARRAY,           "param", Lang->unknown_len, NULL,
-      VT_REAL,                   "step", 
-      VT_INTEGER,          "neq",
-      VT_SARRAY,          "work", Lang->unknown_len, NULL,
-      VT_REAL|VT_BYREF,        "errest", 
-      VT_INTEGER|VT_BYREF, "status",
-      0);
+    if (Lang->flags & LANG_CLASS)
+        declare_proc(F, 0, "finteg",
+          VT_TYPENAME,      integ_func_proto, "func",
+          VT_REAL|VT_BYREF,        "time",
+          VT_SARRAY,           "st", "neq", NULL,
+          VT_DUP,                "dst",
+          VT_SARRAY,           "param", Lang->unknown_len, NULL,
+          VT_REAL,                   "step",
+          VT_INTEGER,          "neq",
+          VT_SARRAY,          "work", Lang->unknown_len, NULL,
+          VT_REAL|VT_BYREF,        "errest",
+          VT_INTEGER|VT_BYREF, "status",
+          0);
+    else
+        declare_proc(F, 0, "finteg",
+          VT_PROCNAME,      "func", integ_func_proto,
+          VT_REAL|VT_BYREF,        "time",
+          VT_SARRAY,           "st", "neq", NULL,
+          VT_DUP,                "dst",
+          VT_SARRAY,           "param", Lang->unknown_len, NULL,
+          VT_REAL,                   "step",
+          VT_INTEGER,          "neq",
+          VT_SARRAY,          "work", Lang->unknown_len, NULL,
+          VT_REAL|VT_BYREF,        "errest",
+          VT_INTEGER|VT_BYREF, "status",
+          0);
     if (proto_only)
         goto ansi_proto_PRINT_SDINTEG_2;
     efprintf(F, Lang->proc_dbegin);
@@ -309,8 +323,7 @@ A fixed-step integrator.  Work should be dimensioned 4*neq.%}\n");
 A variable-step integrator.  Work should be dimensioned 6*neq.%}");
 
     declare_proc(F, DECL_PACKED,  "vinteg",
-      packvar(VT_PROCNAME,              "func",
-              integ_func_proto),
+      pack_func_param("func", integ_func_proto),
       packvar(VT_REAL|VT_BYREF,                "time"),
       packvar(VT_SARRAY,                   "st",   "neqin",            NULL),
       packvar(VT_DUP,                        "dst"),

@@ -116,6 +116,17 @@ struct language {
                                   generated source file, or "" */
         char *nest_b;          /* open a nested initializer aggregate, or "" */
         char *nest_e;          /* close one, or "" */
+        char header_suffix[5]; /* model header suffix: ".h" or ".hpp" */
+        char *const_int_decl;  /* one size constant. C: #define %s_%s %d.
+                                  C++: static constexpr int k%s = %d */
+        char *header_b;        /* open the model header body (class or extern) */
+        char *header_e;        /* close that body */
+        char *lib_b;           /* open the library file (namespace), or "" */
+        char *lib_e;           /* close it, or "" */
+        char *field_define_fmt;/* #define alias for a struct field */
+        char inst_suffix[2];   /* suffix on struct instance names, or "" */
+        char *integ_func_type; /* sdvinteg/sdfinteg callback parameter type */
+        char *root_func_type;  /* sdroot callback parameter type */
         int flags;
 #define LANG_STMT_UPPER         0x001  /* convert statements to upper case */
 #define LANG_CMT_UPPER          0x002  /* convert comments to upper case */
@@ -135,13 +146,17 @@ struct language {
                                           set with the return statement */
 #define LANG_C_FAMILY           0x200  /* C-family languages */
 #define LANG_DECL_IN_ARGLIST    0x400  /* type decls in function arglist */
-#define LANG_MODEL_HEADER       0x800  /* write {basename}_defs.h */
+#define LANG_MODEL_HEADER       0x800  /* write {basename}_defs +
+                                          header_suffix */
 #define LANG_TRIM_FUNC_TYPE     0x1000 /* function type sits on its own line
                                           without a trailing blank */
 #define LANG_ZERO_UNINIT        0x2000 /* explicit zeros for the uninitialized
                                           tail of an aggregate */
 #define LANG_EMPTY_RANGE        0x4000 /* a range with no elements is rejected
                                           without a tautological compare */
+#define LANG_CLASS              0x8000 /* C++ class: method qualifier, spans,
+                                          constexpr sizes. C and Fortran leave
+                                          this clear. */
 };
 
 extern struct language *Lang, FORTRAN_language, ADSIM_language,

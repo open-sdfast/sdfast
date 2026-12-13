@@ -711,6 +711,18 @@ void declare_sys_types(FILE *F,
       &sys->type_Arr_nxc, VT_ARRAY,           "tArr_nxc",  nxc,  0,
       &sys->type_Vec_nxc, VT_ARRAY|VT_VECTOR, "tVec_nxc",  nxc,  0,
       NULL);
+
+    /* constexpr names for 1D spans. C ignores these. The token matches
+     * the stem passed to const_int_decl (kNq, kNu, ...). */
+    sys->type_Arr_n.extent = "kNbod";
+    sys->type_Arr_nj.extent = "kNjnt";
+    sys->type_Arr_s.extent = "kNu";
+    sys->type_Arr_nq.extent = "kNq";
+    sys->type_Arr_nl.extent = "kNloop";
+    sys->type_Arr_nlq.extent = "kNlq";
+    sys->type_Arr_sl.extent = "kNlu";
+    sys->type_Arr_nc.extent = "kNc";
+    sys->type_Arr_nxc.extent = "kNxc";
 }
 
 /*

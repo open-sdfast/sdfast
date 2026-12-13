@@ -371,8 +371,8 @@ int option_test() {
     fail("unknown language");
 
   for (const char* name :
-       {"fbar_defs.h", "fbar_dyn.f", "fbar_dyn.c", "fbar_dyn.cpp", "fbar_info",
-        "fbar_sar.f", "fbar_sar.c"})
+       {"fbar_defs.h", "fbar_defs.hpp", "fbar_dyn.f", "fbar_dyn.c",
+        "fbar_dyn.cpp", "fbar_info", "fbar_sar.f", "fbar_sar.c"})
     std::filesystem::remove(work / name);
 
   if (run({"-lfortran", "-gh", sd.string(), "fbar"}) == 0 ||
@@ -381,9 +381,11 @@ int option_test() {
       std::filesystem::exists(work / "fbar_dyn.f"))
     fail("fortran -gh");
 
-  if (run({"-lcpp", "-gh", sd.string(), "fbar"}) == 0 ||
-      read_err().find("only for C") == std::string::npos ||
-      std::filesystem::exists(work / "fbar_dyn.cpp"))
+  std::filesystem::remove(work / "fbar_defs.hpp");
+  if (run({"-lcpp", "-gh", sd.string(), "fbar"}) != 0 ||
+      read_err().find("only for C") != std::string::npos ||
+      std::filesystem::exists(work / "fbar_dyn.cpp") ||
+      !std::filesystem::exists(work / "fbar_defs.hpp"))
     fail("c++ -gh");
 
   if (run({"-lfortran", "-gdh", sd.string(), "fbar"}) != 0 ||

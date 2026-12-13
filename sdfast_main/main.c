@@ -17,6 +17,7 @@
 #include "sdfast.h"
 #include "sdfaprot.h"
 #include "sderror.h"
+#include <ctype.h>
 #include <locale.h>
 #include <stdarg.h>
 #include <string.h>
@@ -71,34 +72,78 @@ static const char* path_leaf(const char* path)
     return leaf[0] ? leaf : path;
 }
 
+static void emit_one_size(FILE* hdr, const char* pfx,
+                         const char* c_name, const char* cxx_stem, int value)
+{
+    if (Lang->flags & LANG_CLASS)
+        fprintf(hdr, Lang->const_int_decl, cxx_stem, value);
+    else
+        fprintf(hdr, Lang->const_int_decl, pfx, c_name, value);
+}
+
 static void emit_size_defines(FILE* hdr, const char* pfx)
 {
-    fprintf(hdr,
-        "\n/* Model sizes. These are integer constant expressions, so user\n"
-        " * code can use them as array bounds.\n"
-        " *\n"
-        " * The macro prefix is the uppercased -p prefix (SD_NQ, or XX_NQ\n"
-        " * with -p xx). Two models in one program need distinct prefixes.\n"
-        " *\n"
-        " * NU is the number of rate coordinates (the sdinfo \"nu\" line),\n"
-        " * not the number of user constraints (NUSERC, sdinfo \"nuserc\").\n"
-        " */\n");
-    fprintf(hdr, "#define %s_NBOD %d\n", pfx, SysI.n);
-    fprintf(hdr, "#define %s_NJNT %d\n", pfx, SysI.nj);
-    fprintf(hdr, "#define %s_NDOF %d\n", pfx, SysI.s);
-    fprintf(hdr, "#define %s_NLOOP %d\n", pfx, SysI.nl);
-    fprintf(hdr, "#define %s_NLDOF %d\n", pfx, SysI.sl);
-    fprintf(hdr, "#define %s_NBALL %d\n", pfx, SysI.nb);
-    fprintf(hdr, "#define %s_NLBALL %d\n", pfx, SysI.nlb);
-    fprintf(hdr, "#define %s_NQ %d\n", pfx, SysI.nq);
-    fprintf(hdr, "#define %s_NU %d\n", pfx, SysI.s);
-    fprintf(hdr, "#define %s_NLQ %d\n", pfx, SysI.nlq);
-    fprintf(hdr, "#define %s_NLU %d\n", pfx, SysI.sl);
-    fprintf(hdr, "#define %s_NC %d\n", pfx, SysI.nc);
-    fprintf(hdr, "#define %s_NLC %d\n", pfx, SysI.nlc);
-    fprintf(hdr, "#define %s_NXC %d\n", pfx, SysI.nxc);
-    fprintf(hdr, "#define %s_NPRESC %d\n", pfx, SysI.np);
-    fprintf(hdr, "#define %s_NUSERC %d\n", pfx, SysI.nu);
+    if (Lang->flags & LANG_CLASS) {
+        fprintf(hdr,
+            "\n/* Model sizes. These are static constexpr members, so user\n"
+            " * code can use them as array bounds.\n"
+            " *\n"
+            " * NU (kNu) is the number of rate coordinates, not the number\n"
+            " * of user constraints (kNuserc).\n"
+            " */\n");
+    } else {
+        fprintf(hdr,
+            "\n/* Model sizes. These are integer constant expressions, so user\n"
+            " * code can use them as array bounds.\n"
+            " *\n"
+            " * The macro prefix is the uppercased -p prefix (SD_NQ, or XX_NQ\n"
+            " * with -p xx). Two models in one program need distinct prefixes.\n"
+            " *\n"
+            " * NU is the number of rate coordinates (the sdinfo \"nu\" line),\n"
+            " * not the number of user constraints (NUSERC, sdinfo \"nuserc\").\n"
+            " */\n");
+    }
+    emit_one_size(hdr, pfx, "NBOD", "Nbod", SysI.n);
+    emit_one_size(hdr, pfx, "NJNT", "Njnt", SysI.nj);
+    emit_one_size(hdr, pfx, "NDOF", "Ndof", SysI.s);
+    emit_one_size(hdr, pfx, "NLOOP", "Nloop", SysI.nl);
+    emit_one_size(hdr, pfx, "NLDOF", "Nldof", SysI.sl);
+    emit_one_size(hdr, pfx, "NBALL", "Nball", SysI.nb);
+    emit_one_size(hdr, pfx, "NLBALL", "Nlball", SysI.nlb);
+    emit_one_size(hdr, pfx, "NQ", "Nq", SysI.nq);
+    emit_one_size(hdr, pfx, "NU", "Nu", SysI.s);
+    emit_one_size(hdr, pfx, "NLQ", "Nlq", SysI.nlq);
+    emit_one_size(hdr, pfx, "NLU", "Nlu", SysI.sl);
+    emit_one_size(hdr, pfx, "NC", "Nc", SysI.nc);
+    emit_one_size(hdr, pfx, "NLC", "Nlc", SysI.nlc);
+    emit_one_size(hdr, pfx, "NXC", "Nxc", SysI.nxc);
+    emit_one_size(hdr, pfx, "NPRESC", "Npresc", SysI.np);
+    emit_one_size(hdr, pfx, "NUSERC", "Nuserc", SysI.nu);
+}
+
+/* Basename with an initial capital, for class Fbar. A path keeps the leaf. */
+static void set_class_from_basename(void)
+{
+    char name[64];
+    const char* base = sdfast_opt.basename ? sdfast_opt.basename : "model";
+    const char* leaf = base;
+    const char* p;
+    size_t n, i;
+
+    for (p = base; *p; p++) {
+        if (*p == '/' || *p == '\\')
+            leaf = p + 1;
+    }
+    if (!leaf[0])
+        leaf = "Model";
+    n = strlen(leaf);
+    if (n >= sizeof name)
+        n = sizeof name - 1;
+    name[0] = (char)toupper((unsigned char)leaf[0]);
+    for (i = 1; i < n; i++)
+        name[i] = leaf[i];
+    name[n] = '\0';
+    SET_CLASS_NAME(name);
 }
 
 /* User routines this model calls. Types follow the calls
@@ -170,7 +215,14 @@ static int open_defs_header(void)
         "from user code. Single-precision (-s) prototypes use float.\n"
         "*/\n");
     fprintf(hdr, "#include <stdio.h>\n");
-    fprintf(hdr, "#ifdef __cplusplus\nextern \"C\" {\n#endif\n");
+    if (Lang->flags & LANG_CLASS) {
+        fprintf(hdr, "#include <span>\n");
+        fprintf(hdr, "#include <functional>\n");
+        fprintf(hdr, Lang->header_b,
+                gClassName[0] ? gClassName : "Model");
+    } else {
+        fputs(Lang->header_b, hdr);
+    }
     emit_size_defines(hdr, pfx);
 
     /* Library prototypes come from the same declare_proc lists as the
@@ -206,8 +258,8 @@ static void close_defs_header(int announce)
     proto_only = 0;
     if (!model_header)
         return;
-    fprintf(model_header, "#ifdef __cplusplus\n}\n#endif\n#endif /* %s */\n",
-            defs_guard);
+    fputs(Lang->header_e, model_header);
+    fprintf(model_header, "#endif /* %s */\n", defs_guard);
     CLOSE_FILE(model_header);
     model_header = NULL;
     efprintf_reset_state();
@@ -390,6 +442,10 @@ int main(int argc, char *argv[])
         if (sdfast_opt.verbose) 
             printf("Information File %s generated.\n", sdfast_opt.infoname);
     }
+
+    /* Qualify model methods. Cleared again before the library file. */
+    if (Lang->flags & LANG_CLASS)
+        set_class_from_basename();
 
     /* {basename}_defs.h for languages that have one. Open it before
      * dyn/sar so their definitions are mirrored into it. */
@@ -679,8 +735,11 @@ Equation complexity:\n\
     }
 
     /* Finish the model header before the library file. lib.c includes
-     * nothing: its prototypes already live in the model header. */
+     * nothing: its prototypes already live in the model header.
+     * Library routines are namespace functions, not class methods. */
     close_defs_header(1);
+    if (Lang->flags & LANG_CLASS)
+        SET_CLASS_NAME(NULL);
 
     /* The Library File (sdlduslv, sdroot, ...) */
     if (sdfast_opt.genlib) {
@@ -696,7 +755,14 @@ Equation complexity:\n\
             efprintf(libF,"#include <math.h>\n");
             efprintf(libF,"#include <stdio.h>\n");
         }
+        if (Lang->flags & LANG_CLASS) {
+            efprintf(libF, "#include <span>\n");
+            efprintf(libF, "#include <functional>\n");
+        }
         emit_diag_preamble(libF);
+        /* Empty for C, so this does not change the C library file.
+         * Kept after the includes so they stay at file scope. */
+        fputs(Lang->lib_b, libF);
 
         DECLARE_LIB_GLOBALS(libF);
 
@@ -716,6 +782,7 @@ Equation complexity:\n\
         PRINT_VECSUBS(libF);
 
         PRINT_SDSERIALNO(libF);
+        fputs(Lang->lib_e, libF);
         CLOSE_FILE(libF);
 
         if (sdfast_opt.verbose) 

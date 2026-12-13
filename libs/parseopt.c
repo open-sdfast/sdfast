@@ -462,7 +462,7 @@ GET_INPUTS(SystemInfo_t *sys)
           || sdfast_opt.gensar || sdfast_opt.genlib || sdfast_opt.genhdr))
         fprintf(stderr, "Warning: no output files will be generated\n");
 
-    /* h in the default dish set is quiet. An explicit h on Fortran, C++,
+    /* h in the default dish set is quiet. An explicit h on Fortran
      * or any other language without a model header is reported. h with
      * no other output is an error, because nothing would be written. */
     if (genhdr_explicit && sdfast_opt.genhdr &&
@@ -471,11 +471,12 @@ GET_INPUTS(SystemInfo_t *sys)
               sdfast_opt.gensar || sdfast_opt.genlib)) {
             fprintf(stderr,
                 "Error: no output files will be generated. "
-                "The header is written only for C.\n");
+                "The header is written only for C and C++.\n");
             exit(1);
         }
         fprintf(stderr,
-            "Warning: the header is written only for C and was skipped.\n");
+            "Warning: the header is written only for C and C++ "
+            "and was skipped.\n");
     }
 
     /* Generate the output file names if needed.  
@@ -517,7 +518,7 @@ GET_INPUTS(SystemInfo_t *sys)
         sdfast_opt.basename &&
         sdfast_opt.hdrname == OPT_STRDEFAULT) {
         genname(prompting, "Header", "", sdfast_opt.basename,
-                "_defs", ".h", HdrFname);
+                "_defs", Lang->header_suffix, HdrFname);
         sdfast_opt.hdrname = HdrFname;
     }
 
