@@ -14,6 +14,41 @@
 
 #include "language.h"
 
+/* Shared by ANSI C and C++. Written into .c/.cpp sources, never headers. */
+static char c_family_diag_preamble[] =
+    "/* The generator emits one set of parameters and temporaries for every\n"
+    " * model, so some are unused here. These warnings are suppressed in\n"
+    " * this generated file only.\n"
+    " */\n"
+    "#if defined(__GNUC__)\n"
+    "#pragma GCC diagnostic ignored \"-Wunused-parameter\"\n"
+    "#pragma GCC diagnostic ignored \"-Wunused-variable\"\n"
+    "#pragma GCC diagnostic ignored \"-Wunused-but-set-variable\"\n"
+    "#elif defined(_MSC_VER)\n"
+    "#pragma warning(disable: 4100 4101 4189)\n"
+    "#endif\n";
+
+static char c_const_int_decl[] = "#define %s_%s %d\n";
+static char c_header_b[] =
+    "#ifdef __cplusplus\nextern \"C\" {\n#endif\n";
+static char c_header_e[] =
+    "#ifdef __cplusplus\n}\n#endif\n";
+static char c_field_define_fmt[] = "#define %s (%@A%s.%s_)\n";
+static char c_integ_func_type[] = "%t, %t[], %t[], %t[], int*";
+static char c_root_func_type[] = "%t[], %t[], %t[]";
+
+static char cpp_const_int_decl[] =
+    "    static constexpr int k%s = %d;\n";
+static char cpp_header_b[] = "class %s {\npublic:\n";
+static char cpp_header_e[] = "};\n";
+static char cpp_lib_b[] = "namespace sdfast {\n";
+static char cpp_lib_e[] = "}  // namespace sdfast\n";
+static char cpp_field_define_fmt[] = "#define %s (%@A%s_.%s_)\n";
+static char cpp_integ_func_type[] =
+    "const std::function<void(%t, %t[], %t[], %t[], int*)>&";
+static char cpp_root_func_type[] =
+    "const std::function<void(%t[], %t[], %t[])>&";
+
 struct language FORTRAN_language = {
         0,
         "FORTRAN",
@@ -38,6 +73,7 @@ struct language FORTRAN_language = {
         "","","data ","/","/\n",
         "sin","cos","abs","asin","acos","sqrt","atan2",
         "", "", "", "", "",
+        "", "", "", "", "", "", "", "", "", "",
         LANG_STMT_UPPER|LANG_COMMON_DECL
         |LANG_LINE_COMMENTS|LANG_SEPARATE_INIT|LANG_VARDIM|LANG_COLMAJOR
         |LANG_FUNCVAL_IN_NAME },
@@ -62,6 +98,7 @@ struct language FORTRAN_language = {
         "","","data ","/","/\n",
         "sin","cos","abs","asin","acos","sqrt","atan2",
         "", "", "", "", "",
+        "", "", "", "", "", "", "", "", "", "",
         LANG_COMMON_DECL|LANG_LINE_COMMENTS|LANG_SEPARATE_INIT
         |LANG_FUNCVAL_IN_NAME },
     ADSIM_language_decl = {
@@ -85,6 +122,7 @@ struct language FORTRAN_language = {
         "","","data ","/","/\n",
         "sin","cos","abs","asin","acos","sqrt","atan2",
         "", "", "", "", "",
+        "", "", "", "", "", "", "", "", "", "",
         LANG_COMMON_DECL|LANG_LINE_COMMENTS|LANG_SEPARATE_INIT
         |LANG_FUNCVAL_IN_NAME },
     ANSIC_language = {
@@ -109,18 +147,18 @@ struct language FORTRAN_language = {
         " = {\n%>","%<};\n","/* "," */ ",",\n",
         "sin","cos","fabs","asin","acos","sqrt","atan2",
         "(float*)", "(double*)",
-        "/* The generator emits one set of parameters and temporaries for every\n"
-        " * model, so some are unused here. These warnings are suppressed in\n"
-        " * this generated file only.\n"
-        " */\n"
-        "#if defined(__GNUC__)\n"
-        "#pragma GCC diagnostic ignored \"-Wunused-parameter\"\n"
-        "#pragma GCC diagnostic ignored \"-Wunused-variable\"\n"
-        "#pragma GCC diagnostic ignored \"-Wunused-but-set-variable\"\n"
-        "#elif defined(_MSC_VER)\n"
-        "#pragma warning(disable: 4100 4101 4189)\n"
-        "#endif\n",
+        c_family_diag_preamble,
         "{\n", "},\n",
+        ".h",
+        c_const_int_decl,
+        c_header_b,
+        c_header_e,
+        "",
+        "",
+        c_field_define_fmt,
+        "",
+        c_integ_func_type,
+        c_root_func_type,
         LANG_C_FAMILY|LANG_DECL_IN_ARGLIST|LANG_MODEL_HEADER|
         LANG_TRIM_FUNC_TYPE|LANG_ZERO_UNINIT|LANG_EMPTY_RANGE },
     Cpp_language = {
@@ -144,8 +182,21 @@ struct language FORTRAN_language = {
         "\ntypedef struct {\n%>", "%<} %@A%s;\n", "%@A%s.%s_",
         " = {\n%>","%<};\n","/* "," */ ",",\n",
         "sin","cos","fabs","asin","acos","sqrt","atan2",
-        "", "", "", "", "",
-        LANG_C_FAMILY|LANG_DECL_IN_ARGLIST|LANG_LINE_COMMENTS },
+        "(float*)", "(double*)",
+        c_family_diag_preamble,
+        "{\n", "},\n",
+        ".hpp",
+        cpp_const_int_decl,
+        cpp_header_b,
+        cpp_header_e,
+        cpp_lib_b,
+        cpp_lib_e,
+        cpp_field_define_fmt,
+        "_",
+        cpp_integ_func_type,
+        cpp_root_func_type,
+        LANG_C_FAMILY|LANG_DECL_IN_ARGLIST|LANG_LINE_COMMENTS|LANG_MODEL_HEADER|
+        LANG_TRIM_FUNC_TYPE|LANG_ZERO_UNINIT|LANG_EMPTY_RANGE|LANG_CLASS },
     Pascal_language = {
         &Cpp_language,
         "Pascal",
@@ -170,6 +221,7 @@ struct language FORTRAN_language = {
         " := \n%>",";%<\n","{ "," } ",",\n",
         "sin","cos","abs","asin","acos","sqrt","atan2",
         "", "", "", "", "",
+        "", "", "", "", "", "", "", "", "", "",
         LANG_DECL2|LANG_DECL_IN_ARGLIST|LANG_FUNCVAL_IN_NAME },
     Ada_language = {
         &Pascal_language,
@@ -192,6 +244,7 @@ struct language FORTRAN_language = {
         " := \n%>",";%<\n","{ "," } ",",\n",
         "sin","cos","abs","asin","acos","sqrt","atan2",
         "", "", "", "", "",
+        "", "", "", "", "", "", "", "", "", "",
         LANG_DECL2|LANG_DECL_IN_ARGLIST|LANG_LINE_COMMENTS|LANG_VARDIM },
     Text_language = {        /* used for output to user */
         0,
@@ -213,5 +266,6 @@ struct language FORTRAN_language = {
         "", "", "", "", "",
         "", "", "", "", "", "", "",
         "", "", "", "", "",
+        "", "", "", "", "", "", "", "", "", "",
         0 },
     *Lang;

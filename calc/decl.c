@@ -266,6 +266,14 @@ packvar(unsigned vtype, ...)
     return pvar;
 }
 
+packedvar_t *
+pack_func_param(const char *name, const char *type_or_proto)
+{
+    if (Lang->flags & LANG_CLASS)
+        return packvar(VT_TYPENAME, type_or_proto, name);
+    return packvar(VT_PROCNAME, name, type_or_proto);
+}
+
 static void
 free_packedvars(void)
 {
@@ -600,9 +608,15 @@ static void declare_proc_va(FILE* F, unsigned decl_flags, va_list* argptr)
         }
     }
     pname = va_arg(*argptr, char*);
-    efprintf(F, "%s%@A%s%>",
-      decl_flags & DECL_FUNCTION ? Lang->func_decl : Lang->proc_decl,
-      pname);
+    if ((Lang->flags & LANG_CLASS) && !(decl_flags & DECL_FORWARD)
+        && gClassName[0])
+        efprintf(F, "%s%s::%@A%s%>",
+          decl_flags & DECL_FUNCTION ? Lang->func_decl : Lang->proc_decl,
+          gClassName, pname);
+    else
+        efprintf(F, "%s%@A%s%>",
+          decl_flags & DECL_FUNCTION ? Lang->func_decl : Lang->proc_decl,
+          pname);
 
     vtype = GETPVAR(argptr, decl_flags, &pvar);
     if (vtype) {
@@ -694,6 +708,7 @@ declare_type(FILE *F, unsigned decl_flags, ...)
     while ((user_type = va_arg(argptr, struct user_type *))) {
         if (!(decl_flags&DECL_NODSYM)) {
             user_type->type = va_arg(argptr, unsigned);
+            user_type->extent = NULL;
             if (user_type->type & VT_COND && !va_arg(argptr, unsigned)) {
                 (void) skip_decl(user_type->type, &argptr, PVNULL, 0);
                 continue;
@@ -746,6 +761,143 @@ declare_type(FILE *F, unsigned decl_flags, ...)
 }
 
 
+/* 1D fixed-extent formal under LANG_CLASS. Rank-2 arrays, VT_SARRAY,
+ * struct fields, and locals stay C arrays. */
+struct span_form {
+    int use;
+    int is_const;
+    unsigned extent_n;
+    const char* extent_tok;
+    const char* elem;
+};
+
+static struct span_form last_span;
+
+static unsigned
+peek_fixed_rank(const dim_t* known,
+                int known_ready,
+                va_list* argptr,
+                packedvar_t* pvar,
+                unsigned decl_flags,
+                unsigned* first_dim)
+{
+    int rank = 0;
+    *first_dim = 0;
+
+    if (known_ready) {
+        const uintptr_t* d;
+        for (d = known->ut_dim; *d; d++) {
+            if (rank == 0)
+                *first_dim = (unsigned)*d;
+            rank++;
+        }
+        return (unsigned)rank;
+    }
+
+    if (decl_flags & DECL_PACKED) {
+        const uintptr_t* d;
+        for (d = pvar->pv_dimu.ut_dim; *d; d++) {
+            if (rank == 0)
+                *first_dim = (unsigned)*d;
+            rank++;
+        }
+        return (unsigned)rank;
+    }
+
+    {
+        va_list copy;
+        unsigned dim;
+        va_copy(copy, *argptr);
+        (void)va_arg(copy, char*); /* name, still unread */
+        while ((dim = va_arg(copy, unsigned)) != 0) {
+            if (rank == 0)
+                *first_dim = dim;
+            rank++;
+        }
+        va_end(copy);
+    }
+    return (unsigned)rank;
+}
+
+static struct span_form
+classify_span(unsigned vtype,
+              unsigned decl_flags,
+              const dim_t* known,
+              int known_ready,
+              const char* user_extent,
+              va_list* argptr,
+              packedvar_t* pvar)
+{
+    struct span_form s;
+    unsigned first = 0;
+    unsigned rank;
+
+    s.use = 0;
+    s.is_const = 0;
+    s.extent_n = 0;
+    s.extent_tok = NULL;
+    s.elem = "double";
+
+    if (!(Lang->flags & LANG_CLASS) || !(decl_flags & DECL_PROC))
+        return s;
+    if (vtype & (VT_SARRAY | VT_MATRIX))
+        return s;
+
+    if ((vtype & VT_BASETYPE) == VT_DUP) {
+        if (last_span.use) {
+            s = last_span;
+            if (vtype & VT_CONST)
+                s.is_const = 1;
+        }
+        return s;
+    }
+
+    if ((vtype & VT_VECTOR) && !(vtype & VT_ARRAY)) {
+        s.use = 1;
+        s.extent_n = 3;
+    } else if ((vtype & VT_ARRAY) && !(vtype & VT_VECTOR)) {
+        rank = peek_fixed_rank(known, known_ready, argptr, pvar,
+                               decl_flags, &first);
+        if (rank != 1)
+            return s;
+        s.use = 1;
+        s.extent_n = first;
+        s.extent_tok = user_extent;
+    } else {
+        return s;
+    }
+
+    s.is_const = (vtype & VT_CONST) != 0;
+    if ((vtype & VT_BASETYPE) == VT_INTEGER)
+        s.elem = "int";
+    else if (gSinglePrecision)
+        s.elem = "float";
+    else
+        s.elem = "double";
+    return s;
+}
+
+static void
+print_span_decl(FILE* F, const struct span_form* s, const char* vname,
+                unsigned decl_flags)
+{
+    char extent[96];
+    char text[160];
+
+    if (s->extent_tok && s->extent_tok[0]) {
+        if ((decl_flags & DECL_FORWARD) || gClassName[0] == '\0')
+            snprintf(extent, sizeof extent, "%s", s->extent_tok);
+        else
+            snprintf(extent, sizeof extent, "%s::%s",
+                     gClassName, s->extent_tok);
+    } else {
+        snprintf(extent, sizeof extent, "%u", s->extent_n);
+    }
+    snprintf(text, sizeof text, "std::span<%s%s, %s> %s",
+             s->is_const ? "const " : "", s->elem, extent, vname);
+    efprintf(F, "%s", text);
+}
+
 /* Languages with the "type name[%(subs%)], name[%(subs%)]" model.
  * If we're declaring in a formal parameter list
  * then we will provide a separate declaration
@@ -774,6 +926,16 @@ do_declare_vars1(FILE            *F,
     int formal = (Lang->flags & LANG_DECL_IN_ARGLIST) && (decl_flags & DECL_PROC);
 
     for (;; vtype = GETPVAR(&*argptr, decl_flags, &pvar)) {
+        const char* user_extent = NULL;
+        int dims_ready = 0;
+        struct span_form cur_span;
+
+        cur_span.use = 0;
+        cur_span.is_const = 0;
+        cur_span.extent_n = 0;
+        cur_span.extent_tok = NULL;
+        cur_span.elem = "double";
+
         if ((vtype & VT_BASETYPE) > VT_PAUSE) {
             fprintf(stderr, "do_declare_vars1: bad type %#x\n", vtype);
             abort();
@@ -795,7 +957,9 @@ do_declare_vars1(FILE            *F,
         if ((vtype & VT_BASETYPE) == VT_USER) {
             /* just expand the pesky user type */
             user_type = VARUSER(&*argptr, decl_flags, pvar);
-            vtype = (vtype & (VT_BYREF|VT_DSYM)) | user_type->type;
+            user_extent = user_type->extent;
+            vtype = (vtype & (VT_BYREF|VT_DSYM|VT_CONST)) | user_type->type;
+            dims_ready = 1;
             if (vtype & VT_SARRAY)
                 memcpy((char *)dimu.ut_sdim, (char *)user_type->dimu.ut_sdim, 
                       sizeof(dimu.ut_sdim));
@@ -837,29 +1001,38 @@ do_declare_vars1(FILE            *F,
                 }
                 if ((vtype & VT_BASETYPE) != VT_DUP)
                     last_vtype = vtype & ~(VT_BYREF|VT_DSYM);
-                if (!vtype)
+                if (!vtype) {
+                    last_span.use = 0;
                     break;
+                }
+                cur_span = classify_span(vtype, decl_flags, &dimu, dims_ready,
+                                         user_extent, &*argptr, pvar);
                 if (prt) {
                     if (decl_flags & DECL_EXTERN && (Lang->flags & LANG_C_FAMILY))
                         efprintf(F, "extern ");
                     if (decl_flags & DECL_STATIC && (Lang->flags & LANG_C_FAMILY))
                         efprintf(F, "static ");
-                    if ((last_vtype & VT_BASETYPE) == VT_TYPENAME) {
-                        efprintf(F, VARTYPENAME(&*argptr, decl_flags, pvar));
-                        efprintf(F, " ");
-                    } else if ((last_vtype & VT_BASETYPE) == VT_INTEGER)
-                        efprintf(F, Lang->int_decl);
-                    else if ((last_vtype & VT_BASETYPE) == VT_PROCNAME)
-                        efprintf(F, Lang->procparm_decl);
-                    else
-                        efprintf(F, "%t");
+                    /* A span's element type is inside std::span<...>. */
+                    if (!cur_span.use) {
+                        if ((last_vtype & VT_BASETYPE) == VT_TYPENAME) {
+                            efprintf(F, VARTYPENAME(&*argptr, decl_flags, pvar));
+                            efprintf(F, " ");
+                        } else if ((last_vtype & VT_BASETYPE) == VT_INTEGER)
+                            efprintf(F, Lang->int_decl);
+                        else if ((last_vtype & VT_BASETYPE) == VT_PROCNAME)
+                            efprintf(F, Lang->procparm_decl);
+                        else
+                            efprintf(F, "%t");
+                    }
                 }
                 first_name = 1;
             } else {
                 if ((vtype & VT_BASETYPE) != VT_DUP)
                     last_vtype = vtype & ~(VT_BYREF|VT_DSYM);
-                if (!vtype)
+                if (!vtype) {
+                    last_span.use = 0;
                     break;
+                }
             }
         }
 
@@ -880,7 +1053,7 @@ do_declare_vars1(FILE            *F,
         get_dims(vtype, &dimu, &*argptr, pvar, decl_flags);
 
         if ((vtype & VT_BASETYPE) == VT_DUP)
-            vtype = last_vtype | (vtype & (VT_BYREF|VT_DSYM));
+            vtype = last_vtype | (vtype & (VT_BYREF|VT_DSYM|VT_CONST));
 
         if (vtype & VT_DSYM)
             declare_sym(vtype, vname, &dimu, VARSYM(&*argptr, decl_flags, pvar), decl_flags);
@@ -892,7 +1065,10 @@ do_declare_vars1(FILE            *F,
             esprintf(tmpvname2, "%@s_", vname); /* can't use tmpvname again! */
             vname = tmpvname2;
         } else if ((decl_flags & (DECL_GLOBAL|DECL_EXTERN)) && vname) {
-            esprintf(tmpvname2, "%@A%@s", vname);
+            if (Lang->inst_suffix[0])
+                esprintf(tmpvname2, "%@A%@s%s", vname, Lang->inst_suffix);
+            else
+                esprintf(tmpvname2, "%@A%@s", vname);
             vname = tmpvname2;
         }
 
@@ -902,7 +1078,9 @@ do_declare_vars1(FILE            *F,
             else if (prt)
                 efprintf(F, ",");
             if (prt) {
-                if (vtype & (VT_ARRAY|VT_SARRAY|VT_VECTOR|VT_MATRIX)) {
+                if (cur_span.use)
+                    print_span_decl(F, &cur_span, vname, decl_flags);
+                else if (vtype & (VT_ARRAY|VT_SARRAY|VT_VECTOR|VT_MATRIX)) {
                     efprintf(F, "%s%(", vname);
                     if (vtype & VT_SARRAY) {
                         if ((decl_flags&DECL_PROC) &&
@@ -942,6 +1120,7 @@ do_declare_vars1(FILE            *F,
                           vname);
                 }
             }
+            last_span = cur_span;
         }
     } /* forever */
 }

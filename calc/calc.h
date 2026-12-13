@@ -13,7 +13,11 @@
  */
 
 #ifdef _WIN32
+/* A command-line /D sets this to 1. Redefining it empty is C4005,
+ * which /WX turns into an error. */
+#ifndef _CRT_SECURE_NO_WARNINGS
 #define _CRT_SECURE_NO_WARNINGS
+#endif
 #endif
 
 #include <stdio.h>
@@ -282,6 +286,8 @@ struct user_type {
     char *name;
     unsigned type;
     dim_t dimu;
+    const char *extent; /* constexpr extent token ("kNq"), or NULL for a
+                           numeric bound. Used by LANG_CLASS spans. */
 };
 
 /* Holds a "packed" variable declaration. */
@@ -322,6 +328,7 @@ extern long    gMaxExprLen;       /* Max length of printed expr. */
 extern Index_t gMaxTemps;         /* Max no. temporary variables. */
 extern int     gSinglePrecision;  /* use single precision if true, else double */
 extern char    gPrefix[];         /* prefix for generated external symbol names */
+extern char    gClassName[64];    /* model class, or "" when not qualifying */
 
 extern pSym  gTempSym;     /* The symbol used for temporary variables TEMP(i) */
 extern pExpr gScalarZero;  /* scalar constant node = 0.0 */

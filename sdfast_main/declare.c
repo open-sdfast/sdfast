@@ -533,8 +533,13 @@ void declare_sdgstate_vars(FILE *F,
             do_defines(F, "gstate", vars, SysI.nl > 0, lvars);
             for (i = 0; i < SysI.s; i++)
                 if (SysI.PseudoBodies[i].jnt.JointKind == cPinJoint) {
-                    efprintf(F,"#define s%@d (%Agstate.s%@d_)\n", i,i);
-                    efprintf(F,"#define c%@d (%Agstate.c%@d_)\n", i,i);
+                    char sdef[16], cdef[16];
+                    /* C and C++ both number from 0. snprintf avoids
+                     * esprintf, which shares the output line position. */
+                    snprintf(sdef, sizeof sdef, "s%d", i);
+                    snprintf(cdef, sizeof cdef, "c%d", i);
+                    efprintf(F, Lang->field_define_fmt, sdef, "gstate", sdef);
+                    efprintf(F, Lang->field_define_fmt, cdef, "gstate", cdef);
                 }
         }
     }
@@ -1004,8 +1009,8 @@ void do_defines(FILE *F,
 {
     char *nm;
     while ((nm = *vnames++))
-        efprintf(F,"#define %s (%@A%s.%s_)\n", nm, sname, nm);
+        efprintf(F, Lang->field_define_fmt, nm, sname, nm);
     if (cond)
         while ((nm = *condvnames++))
-            efprintf(F,"#define %s (%@A%s.%s_)\n", nm, sname, nm);
+            efprintf(F, Lang->field_define_fmt, nm, sname, nm);
 }
