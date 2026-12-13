@@ -1560,14 +1560,14 @@ void PRINT_VECSUBS(FILE *F)
 
     /* SDVROT() */
 
-    cpp_undef_func_macro(F, "vrot");
     if (Lang->flags & LANG_CLASS)
         declare_proc(F, 0, "vrot",
-          VT_TYPENAME, "Error&", "err_",
           VT_VECTOR,   "ivec",
           VT_DUP,      "rvec",
           VT_REAL,     "theta",
           VT_VECTOR,   "ovec",
+          VT_INTEGER|VT_BYREF, "lasterr",
+          VT_DUP|VT_BYREF, "lastrou",
           0);
     else
         declare_proc(F, 0, "vrot",
@@ -1609,7 +1609,16 @@ void PRINT_VECSUBS(FILE *F)
     THEN
       for (i=0; i<3; i++)
           efprintf(F, "ovec%(%@d%)%=ivec%(%@d%)%;\n", i, i);
-      SETERR(F, ROU_sdvrot, ERR_CantRotAboutZeroVector);
+      /* C posts through sdseterr, which keeps the first error.
+       * C++ writes the same pair through the caller's pointers and
+       * does not call sdseterr. The model wrapper only forwards. */
+      if (Lang->flags & LANG_CLASS) {
+          efprintf(F, "if (*lasterr == 0) {\n%>");
+          efprintf(F, "*lasterr = %d%;\n", ERR_CantRotAboutZeroVector);
+          efprintf(F, "*lastrou = %d%;\n", ROU_sdvrot);
+          efprintf(F, "%<}\n");
+      } else
+          SETERR(F, ROU_sdvrot, ERR_CantRotAboutZeroVector);
       RETURN;
     ENDIF;
 
@@ -1642,5 +1651,4 @@ void PRINT_VECSUBS(FILE *F)
 
     efprintf(F, Lang->proc_end);
     ansi_proto_PRINT_VECSUBS_10: ;
-    cpp_restore_func_macro(F, "vrot");
 }

@@ -31,7 +31,6 @@ static int open_defs_header(void);
 static void close_defs_header(int announce);
 static void include_defs(FILE* F);
 static void emit_lib_prototypes(FILE* hdr);
-static void emit_error_type(FILE* F);
 static void emit_class_public_tail(FILE* hdr);
 static void note_defs_leaf(void);
 
@@ -198,21 +197,6 @@ static void emit_user_prototypes(FILE* hdr)
     }
 }
 
-/* Same struct in every model header and in sdlib.cpp. The guard lets
- * two prefixed headers, or a header and the library source, share one
- * translation unit. */
-static void emit_error_type(FILE* F)
-{
-    fputs("#ifndef SDFAST_ERROR_DEFINED\n"
-          "#define SDFAST_ERROR_DEFINED\n"
-          "struct Error {\n"
-          "    int lasterr_;\n"
-          "    int lastrou_;\n"
-          "};\n"
-          "#endif\n",
-          F);
-}
-
 /* Declarations for the problem-independent library. Bodies are skipped
  * so the calculator state is unchanged. The library source includes no
  * header; these prototypes live in the model header, as they do for C. */
@@ -291,18 +275,37 @@ static void emit_class_public_tail(FILE* hdr)
         }
     }
 
+    /* First error wins: a later sdseterr leaves a nonzero lasterr_ alone.
+     * sderror reports lastrou_ through routine and lasterr_ through errnum,
+     * the same pairing as the C library. */
     fprintf(hdr, "    void %serror(int* routine, int* errnum)\n", gPrefix);
-    fprintf(hdr, "    {\n        sdfast::%serror(err_, routine, errnum);\n    }\n",
-            gPrefix);
+    fprintf(hdr, "    {\n");
+    fprintf(hdr, "        *errnum = lasterr_;\n");
+    fprintf(hdr, "        *routine = lastrou_;\n");
+    fprintf(hdr, "    }\n");
     fprintf(hdr, "    void %sprinterr(FILE* fnum)\n", gPrefix);
-    fprintf(hdr, "    {\n        sdfast::%sprinterr(err_, fnum);\n    }\n",
+    fprintf(hdr, "    {\n");
+    fprintf(hdr, "        sdfast::%sprerrmsg(fnum, lastrou_, lasterr_);\n",
             gPrefix);
+    fprintf(hdr, "    }\n");
     fprintf(hdr, "    void %sclearerr()\n", gPrefix);
-    fprintf(hdr, "    {\n        sdfast::%sclearerr(err_);\n    }\n", gPrefix);
+    fprintf(hdr, "    {\n");
+    fprintf(hdr, "        lasterr_ = 0;\n");
+    fprintf(hdr, "        lastrou_ = 0;\n");
+    fprintf(hdr, "    }\n");
+    fprintf(hdr, "    void %sseterr(int routine, int errnum)\n", gPrefix);
+    fprintf(hdr, "    {\n");
+    fprintf(hdr, "        if (lasterr_ == 0) {\n");
+    fprintf(hdr, "            lasterr_ = errnum;\n");
+    fprintf(hdr, "            lastrou_ = routine;\n");
+    fprintf(hdr, "        }\n");
+    fprintf(hdr, "    }\n");
     fprintf(hdr,
             "    void %svrot(std::span<%s, 3> ivec, std::span<%s, 3> rvec,\n"
             "                %s theta, std::span<%s, 3> ovec)\n"
-            "    {\n        sdfast::%svrot(err_, ivec, rvec, theta, ovec);\n"
+            "    {\n"
+            "        sdfast::%svrot(ivec, rvec, theta, ovec, &lasterr_,\n"
+            "                       &lastrou_);\n"
             "    }\n",
             gPrefix, t, t, t, t, gPrefix);
 }
@@ -335,8 +338,6 @@ static int open_defs_header(void)
         fprintf(hdr, "#include <span>\n");
         fprintf(hdr, "#include <functional>\n");
         fputs("\nnamespace sdfast {\n\n", hdr);
-        emit_error_type(hdr);
-        fputs("\n", hdr);
         emit_lib_prototypes(hdr);
         fputs("\n} /* namespace sdfast */\n\n", hdr);
         fprintf(hdr, Lang->header_b,
@@ -913,13 +914,9 @@ Equation complexity:\n\
          * Kept after the includes so they stay at file scope. */
         fputs(Lang->lib_b, libF);
 
-        if (Lang->flags & LANG_CLASS) {
-            /* Standalone copy. sdlib.cpp includes no generated header. */
-            fputs("\n", libF);
-            emit_error_type(libF);
-            fputs("\n", libF);
-            emit_err_forward_macros(libF);
-        } else
+        /* C++ keeps error state on the model. The library has no
+         * sdgerror_ and includes no generated header. */
+        if (!(Lang->flags & LANG_CLASS))
             DECLARE_LIB_GLOBALS(libF);
 
         PRINT_SDPRERRMSG(libF);

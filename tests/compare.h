@@ -66,8 +66,10 @@ int comparator_self_check();
 // .data(), the analysis step local) and then token-compares each
 // function body, comments included. When check_initializers is set, the
 // constructor's sdgtopo_/sdginput_ values and the #define field aliases
-// are compared too. Signatures, headers, and the sdfast::Error plumbing
-// are not part of this compare.
+// are compared too. Signatures, headers, and the class error methods
+// are not part of this compare. C's sdseterr, sderror, sdprinterr, and
+// sdclearerr are skipped: C++ defines those on the model. C++ sdvrot's
+// first-error stores are rewritten to the C sdseterr call.
 bool compare_cpp_to_c(const std::string& cpp, const std::string& c,
                       const CompareOptions& opt, std::string& report,
                       bool check_initializers);

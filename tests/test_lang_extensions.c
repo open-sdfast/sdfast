@@ -606,8 +606,12 @@ static void check_smoke_texts(const char* tag, const char* defs_name,
     expect_contains(tag, defs, "std::span<");
     expect_contains(tag, defs, "void sdstate(");
     expect_contains(tag, defs, "void sdinit();");
-    expect_contains(tag, defs, "SDFAST_ERROR_DEFINED");
+    expect_contains(tag, defs, "int lasterr_{0}");
+    expect_contains(tag, defs, "int lastrou_{0}");
+    expect_contains(tag, defs, "void sdseterr(int routine");
     expect_contains(tag, defs, "namespace sdfast");
+    expect_absent(tag, defs, "SDFAST_ERROR_DEFINED");
+    expect_absent(tag, defs, "struct Error");
     expect_prototypes_same_line(tag, defs, 0);
     expect_absent(tag, defs, "Pend::sd");
     expect_absent(tag, defs, "[[maybe_unused]]");
@@ -623,7 +627,11 @@ static void check_smoke_texts(const char* tag, const char* defs_name,
     expect_contains(tag, lib, "#include <functional>");
     expect_contains(tag, lib, "namespace sdfast {");
     expect_contains(tag, lib, "} /* namespace sdfast */");
-    expect_contains(tag, lib, "SDFAST_ERROR_DEFINED");
+    expect_contains(tag, lib, "int *lasterr");
+    expect_contains(tag, lib, "*lasterr = 46");
+    expect_absent(tag, lib, "SDFAST_ERROR_DEFINED");
+    expect_absent(tag, lib, "void sdseterr");
+    expect_absent(tag, lib, "#define");
     expect_absent(tag, lib, "Pend::");
     expect_absent(tag, lib, "#include \"");
     expect_absent(tag, lib, "sdlib.hpp");

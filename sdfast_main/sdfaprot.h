@@ -247,10 +247,6 @@ extern CC_C void cxx_span_view(char* dst, size_t n, const char* elem,
 extern CC_C void cxx_span_rebind(char* dst, size_t n, const char* elem,
                                  const char* name, const char* extent);
 extern CC_C void cxx_emit_stmt(FILE* F, const char* stmt);
-extern CC_C void emit_err_forward_macros(FILE* F);
-extern CC_C void cpp_undef_func_macro(FILE* F, const char* stem);
-extern CC_C void cpp_restore_func_macro(FILE* F, const char* stem);
-extern CC_C void cpp_error_field_aliases(FILE* F, int on);
 extern CC_C void emit_user_constraint(FILE* F, const char* stem,
                                      const char* ename, int off, int kind);
 extern CC_C void emit_user_mult(FILE* F, const char* mults);

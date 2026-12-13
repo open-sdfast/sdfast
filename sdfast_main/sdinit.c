@@ -80,7 +80,6 @@ void emit_class_file_preamble(FILE *F)
     if (!(Lang->flags & LANG_CLASS))
         return;
     efprintf(F, "using namespace sdfast;\n");
-    emit_err_forward_macros(F);
 }
 
 /* Nested private state, then the source-file aliases and constructor.
@@ -115,7 +114,8 @@ static void write_class_layout(FILE *H)
     efprintf(H, "    %Agtemp_t %Agtemp_{};\n");
     fprintf(H, "    %s step_{};\n",
             gSinglePrecision ? "float" : "double");
-    fprintf(H, "    sdfast::Error err_{};\n");
+    fprintf(H, "    int lasterr_{0};\n");
+    fprintf(H, "    int lastrou_{0};\n");
     fprintf(H, "public:\n");
     efprintf_reset_state();
     lexlev = saved;

@@ -619,12 +619,24 @@ std::string rewrite_data(const std::string& text) {
   });
 }
 
+/* sdseterr(routine, errnum) stores errnum in lasterr and routine in
+ * lastrou, and only when lasterr is still zero. C++ sdvrot writes that
+ * pair through pointers. Fold it back to the C call. */
+std::string rewrite_vrot_error(std::string text) {
+  static const std::regex re(
+      R"(if\s*\(\s*\*lasterr\s*==\s*0\s*\)\s*\{\s*\*lasterr\s*=\s*([0-9]+)\s*;\s*\*lastrou\s*=\s*([0-9]+)\s*;\s*\})");
+  return regex_rewrite(text, re, [](const std::smatch& m) {
+    return "sdseterr(" + m[2].str() + "," + m[1].str() + ");";
+  });
+}
+
 std::string prepare_cpp(std::string text) {
   text = rewrite_lambdas(std::move(text));
   text = rewrite_subspans(std::move(text));
   text = rewrite_rebinds(std::move(text));
   text = rewrite_callbacks(std::move(text));
   text = rewrite_data(std::move(text));
+  text = rewrite_vrot_error(std::move(text));
   return text;
 }
 
@@ -849,6 +861,11 @@ bool compare_cpp_to_c(const std::string& cpp_in, const std::string& c_in,
   for (const auto& fn : c_fns)
     c_by[fn.name] = &fn;
   for (const auto& [name, fn] : c_by) {
+    /* These four are class methods in C++. The library no longer
+     * defines them. Their C bodies are the global sdgerror_ path. */
+    if (name == "sdseterr" || name == "sderror" || name == "sdprinterr" ||
+        name == "sdclearerr")
+      continue;
     auto it = cpp_by.find(name);
     if (it == cpp_by.end()) {
       ok = false;
