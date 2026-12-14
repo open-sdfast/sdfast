@@ -93,12 +93,16 @@ The drivers only print about five or six digits (`%g` and `f12.5`). On Linux the
 `{basename}_sar.cpp`. There is no generated library header. Library
 declarations live in `{basename}_defs.hpp`, the same place C puts them
 in `{basename}_defs.h`. `-gl` or `-ge` writes only `{prefix}lib.cpp`
-(default `sdlib.cpp`). That file includes no generated header. It
-carries its own `sdfast::Error`, guarded by `SDFAST_ERROR_DEFINED`,
-which is also the guard in each model header. `-p xx` names the
-library `xxlib.cpp`. There is no separate C++ golden tree.
-`sdfast_cpp` generates the same four models as the C golden test and
-compares the numerical code to those C files.
+(default `sdlib.cpp`). That file includes no generated header.
+`-p xx` names the library `xxlib.cpp`. Error state is the private
+members `lasterr_` and `lastrou_`, each initialized to 0.
+`sdseterr`, `sderror`, `sdprinterr`, and `sdclearerr` are class
+methods. `sdprerrmsg` stays a library function with its C signature.
+`sdvrot` stays a library function and reports a zero axis through
+`int* lasterr` and `int* lastrou`. `{prefix}lib.cpp` has no
+`#define`. There is no separate C++ golden
+tree. `sdfast_cpp` generates the same four models as the C golden
+test and compares the numerical code to those C files.
 
 C instance names now end in `_` (`sdgtopo_`, `sdgstate_`, `sdgerror_`),
 matching C++. The `#define` aliases are the same text in both languages
@@ -132,8 +136,12 @@ duplicated into a second golden:
 - `if (sduforce) sduforce(*this, ...)` becomes `sduforce(...)`
 - `#define` / `#undef` lines inside a function, and C's
   `static double step` local (C++ keeps that value in the member `step_`)
+- C++ `sdvrot`'s first-error stores (`*lasterr = errnum` and
+  `*lastrou = routine`) become `sdseterr(routine, errnum)`, the C call
 
-Signatures, class wrappers, `namespace sdfast`, `sdfast::Error&`, and the
+`sdseterr`, `sderror`, `sdprinterr`, and `sdclearerr` are not compared.
+C defines them in the library against `sdgerror_`. C++ defines them as
+class methods. Signatures, class wrappers, `namespace sdfast`, and the
 `std::function` callbacks are not part of that compare. The same test
 checks those directly in the header and compiles every generated C++ file
 as C++20 with `-Wall -Wextra -Wpedantic -Werror` (MSVC: `/std:c++20 /W4

@@ -452,8 +452,49 @@ int same(const Run* a, const Run* b)
     return std::memcmp(a->state, b->state, sizeof a->state) == 0;
 }
 
+int errors_stay_on_one_instance()
+{
+    Fbar a, b;
+    double ivec[3] = {1.0, 0.0, 0.0};
+    double zero[3] = {0.0, 0.0, 0.0};
+    double ovec[3] = {9.0, 9.0, 9.0};
+    int routine = -1, errnum = -1;
+
+    a.sdvrot(ivec, zero, 0.0, ovec);
+    a.sderror(&routine, &errnum);
+    /* sdseterr(62, 46) stores errnum 46 and routine 62. */
+    if (errnum != 46 || routine != 62) return 1;
+    if (ovec[0] != 1.0 || ovec[1] != 0.0 || ovec[2] != 0.0) return 2;
+    b.sderror(&routine, &errnum);
+    if (errnum != 0 || routine != 0) return 3;
+
+    a.sdclearerr();
+    a.sdseterr(1, 2);
+    a.sdvrot(ivec, zero, 1.0, ovec);
+    a.sderror(&routine, &errnum);
+    if (routine != 1 || errnum != 2) return 4;
+    b.sderror(&routine, &errnum);
+    if (routine != 0 || errnum != 0) return 5;
+
+    a.sdclearerr();
+    a.sdseterr(7, 25);
+    a.sdseterr(8, 99);
+    a.sderror(&routine, &errnum);
+    if (routine != 7 || errnum != 25) return 6;
+    b.sdseterr(3, 4);
+    a.sderror(&routine, &errnum);
+    if (routine != 7 || errnum != 25) return 7;
+    b.sderror(&routine, &errnum);
+    if (routine != 3 || errnum != 4) return 8;
+    return 0;
+}
+
 int main()
 {
+    if (errors_stay_on_one_instance()) {
+        std::printf("error state leaked across instances\n");
+        return 1;
+    }
     Run a, b, solo_a, solo_b;
     arm(&a, 1);
     arm(&b, 0);
@@ -617,11 +658,15 @@ int cpp_edge_cases(const std::filesystem::path& source,
                           true);
   dish_ok &= require_text("dish defs", dish_defs, "#include \"sdlib.hpp\"",
                           false);
-  dish_ok &= require_text("dish defs", dish_defs, "SDFAST_ERROR_DEFINED", true);
+  dish_ok &= require_text("dish defs", dish_defs, "SDFAST_ERROR_DEFINED",
+                          false);
   dish_ok &= require_text("dish defs", dish_defs, "namespace sdfast", true);
-  dish_ok &= require_text("dish defs", dish_defs, "struct Error", true);
-  dish_ok &= require_text("dish defs", dish_defs, "Error& err_", true);
-  dish_ok &= require_text("dish defs", dish_defs, "sdfast::Error err_{}", true);
+  dish_ok &= require_text("dish defs", dish_defs, "struct Error", false);
+  dish_ok &= require_text("dish defs", dish_defs, "Error&", false);
+  dish_ok &= require_text("dish defs", dish_defs, "int lasterr_{0}", true);
+  dish_ok &= require_text("dish defs", dish_defs, "int lastrou_{0}", true);
+  dish_ok &= require_text("dish defs", dish_defs,
+                          "if (lasterr_ == 0)", true);
   const char* dish_main =
       "#include \"pend_defs.hpp\"\n"
       "int main()\n"
@@ -647,8 +692,13 @@ int cpp_edge_cases(const std::filesystem::path& source,
   } else {
     std::string dish_lib = read_file(dish / "sdlib.cpp");
     bool lib_ok = true;
-    lib_ok &= require_text("dish lib", dish_lib, "SDFAST_ERROR_DEFINED", true);
-    lib_ok &= require_text("dish lib", dish_lib, "struct Error", true);
+    lib_ok &= require_text("dish lib", dish_lib, "SDFAST_ERROR_DEFINED", false);
+    lib_ok &= require_text("dish lib", dish_lib, "struct Error", false);
+    lib_ok &= require_text("dish lib", dish_lib, "void sdseterr", false);
+    lib_ok &= require_text("dish lib", dish_lib, "#define", false);
+    lib_ok &= require_text("dish lib", dish_lib, "*lasterr = 46", true);
+    lib_ok &= require_text("dish lib", dish_lib, "*lastrou = 62", true);
+    lib_ok &= require_text("dish lib", dish_lib, "int *lasterr", true);
     lib_ok &= require_text("dish lib", dish_lib, "#include \"", false);
     if (!lib_ok)
       rc = 1;
@@ -681,7 +731,9 @@ int cpp_edge_cases(const std::filesystem::path& source,
   } else if (!require_text("prefix defs", read_file(prefixed / "pend_defs.hpp"),
                            "#include \"xxlib.hpp\"", false) ||
              !require_text("prefix defs", read_file(prefixed / "pend_defs.hpp"),
-                           "SDFAST_ERROR_DEFINED", true) ||
+                           "int lasterr_{0}", true) ||
+             !require_text("prefix defs", read_file(prefixed / "pend_defs.hpp"),
+                           "SDFAST_ERROR_DEFINED", false) ||
              std::filesystem::exists(prefixed / "xxlib.hpp") ||
              std::filesystem::exists(prefixed / "xxlib.cpp") ||
              any_lib_header(prefixed)) {
@@ -728,12 +780,15 @@ int cpp_edge_cases(const std::filesystem::path& source,
     std::string text = read_file(hdr / "pend_defs.hpp");
     bool hdr_ok = true;
     hdr_ok &= require_text("header-only", text, "struct sdgtopo_t", true);
-    hdr_ok &= require_text("header-only", text, "sdfast::Error err_{}", true);
+    hdr_ok &= require_text("header-only", text, "int lasterr_{0}", true);
+    hdr_ok &= require_text("header-only", text, "int lastrou_{0}", true);
     hdr_ok &= require_text("header-only", text, "private:", true);
     hdr_ok &= require_text("header-only", text, "#include \"sdlib.hpp\"",
                            false);
-    hdr_ok &= require_text("header-only", text, "SDFAST_ERROR_DEFINED", true);
-    hdr_ok &= require_text("header-only", text, "Error& err_", true);
+    hdr_ok &= require_text("header-only", text, "SDFAST_ERROR_DEFINED", false);
+    hdr_ok &= require_text("header-only", text, "Error&", false);
+    hdr_ok &= require_text("header-only", text, "void sdseterr(int routine",
+                           true);
     if (!hdr_ok)
       rc = 1;
     else if (std::filesystem::exists(hdr / "sdlib.hpp") ||
@@ -909,26 +964,35 @@ int cpp_test() {
     structure &= require_text(label, defs, "std::span<double, kNq>", true);
     structure &= require_text(label, defs, "struct sdgtopo_t", true);
     structure &= require_text(label, defs, "sduforce", true);
-    structure &= require_text(label, defs, "sdfast::Error err_{}", true);
+    structure &= require_text(label, defs, "int lasterr_{0}", true);
+    structure &= require_text(label, defs, "int lastrou_{0}", true);
     structure &= require_text(label, defs, "step_{}", true);
     structure &= require_text(label, defs, "#include \"sdlib.hpp\"", false);
-    structure &= require_text(label, defs, "SDFAST_ERROR_DEFINED", true);
+    structure &= require_text(label, defs, "SDFAST_ERROR_DEFINED", false);
     structure &= require_text(label, defs, "namespace sdfast", true);
-    structure &= require_text(label, defs, "struct Error", true);
-    structure &= require_text(label, defs, "Error& err_", true);
+    structure &= require_text(label, defs, "struct Error", false);
+    structure &= require_text(label, defs, "Error&", false);
+    structure &= require_text(label, defs, "void sdseterr(int routine", true);
+    structure &= require_text(label, defs, "&lasterr_", true);
     structure &= require_text(label, defs, "#define q ", false);
     structure &= require_text(label, defs, "sdgstate_.q_", false);
     structure &= require_text(label, defs, "[[maybe_unused]]", false);
     structure &= require_text(label, dyn, (cls + "::").c_str(), true);
     structure &= require_text(label, dyn, "using namespace sdfast;", true);
-    structure &= require_text(label, dyn, "#define sdseterr", true);
+    structure &= require_text(label, dyn, "#define sdseterr", false);
+    structure &= require_text(label, dyn, "sdseterr(", true);
     structure &= require_text(label, dyn, (cls + "::" + cls + "()").c_str(),
                               true);
     structure &= require_text(label, sar, "#define step step_", true);
     structure &= require_text(label, lib, "namespace sdfast", true);
-    structure &= require_text(label, lib, "struct Error", true);
-    structure &= require_text(label, lib, "Error& err_", true);
-    structure &= require_text(label, lib, "SDFAST_ERROR_DEFINED", true);
+    structure &= require_text(label, lib, "struct Error", false);
+    structure &= require_text(label, lib, "Error&", false);
+    structure &= require_text(label, lib, "SDFAST_ERROR_DEFINED", false);
+    structure &= require_text(label, lib, "void sdseterr", false);
+    structure &= require_text(label, lib, "#define", false);
+    structure &= require_text(label, lib, "int *lasterr", true);
+    structure &= require_text(label, lib, "*lasterr = 46", true);
+    structure &= require_text(label, lib, "*lastrou = 62", true);
     structure &= require_text(label, lib, "#include \"", false);
     if (std::filesystem::exists(work / "sdlib.hpp") || any_lib_header(work)) {
       std::cerr << "[FAIL] " << label << " wrote a library header\n";
