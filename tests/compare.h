@@ -27,10 +27,11 @@ struct CompareOptions {
   int max_reports = 12;
 };
 
-// Replace generation timestamps, the sdgentime clock, the CPU/memory
-// trailer, and any of abs_paths with a stable placeholder. Newlines
-// become '\n'. This is applied to both sides before token compare, and
-// is what gets written into tests/golden.
+// Replace generation timestamps, the sdgentime clock, the product
+// version in "(sdfast <version> #", the CPU/memory trailer, and any of
+// abs_paths with a stable placeholder. The serial after '#' stays.
+// Newlines become '\n'. This is applied to both sides before token
+// compare, and is what gets written into tests/golden.
 std::string normalize_generated(std::string text,
                                 const std::vector<std::string>& abs_paths);
 
