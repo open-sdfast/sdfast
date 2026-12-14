@@ -9,13 +9,13 @@ at Symbolic Dynamics in the 1990s, sold by PTC through 2025, and
 released to open source under the Apache License 2.0 in 2026. Please
 ask questions or report problems via GitHub Discussions and Issues.
 
-These instructions apply to SD/FAST 2.2. The manuals in `doc/` predate
+These instructions apply to SD/FAST 2.3. The manuals in `doc/` predate
 the behavior described here: the default language, the generated names,
 and the model header. This file matches the program as it runs now.
 
 ## Build
 
-CMake 3.21 or newer and a C17 compiler:
+CMake 3.21 or newer, a C17 compiler, and a C++ 20 compiler:
 
 ```
 cmake -S . -B build
@@ -36,18 +36,30 @@ sdfast [options] [infile [basename]]
 
 `infile` is the system description (`.sd`). `basename` is the stem of
 the generated names. When you omit it, sdfast uses the input file's
-stem. With no language option the output is C:
+stem. With no language option the output is C 17:
 
 ```
 sdfast model.sd
 ```
 
 That writes `model_dyn.c`, `model_sar.c`, `model_info`, and
-`model_defs.h`, not the library. Fortran is selected explicitly:
+`model_defs.h`, not the library. Fortran and C++ are selected explicitly:
 
 ```
 sdfast -lfortran model.sd
+sdfast -lc++ model.sd
 ```
+
+SD/FAST also generates a model-independent library file. The first time
+you run it you'll need to generate it, but then it can be reused:
+
+```
+# -gl == generate library
+sdfast -gl             # generate C library
+sdfast -lc++ -gl       # generate C++ library
+```
+
+Those generate `sdlib.c` or `sdlib.cpp`.
 
 ## Options
 
@@ -63,44 +75,38 @@ numbered from the dynamics name (`model_dyn01.c`, and so on).
 
 `-l` selects the output language. `c` is the default. `fortran` and
 `c++` are the other languages. `ansic`, `f`, and `cpp` are accepted
-spellings of those three. A bare `-l`, or a name sdfast does not know,
-is an error and the message lists `c`, `fortran`, and `c++` (C++ does
-not work yet though the C files will compile as C++.)
+spellings of those three. 
 
-`-p` sets the prefix on generated symbols. The default is `sd`, so the
-size macros are `SD_NQ`, `SD_NU`, and the rest. Two models in one
-program need two prefixes.
+`-p` sets the prefix on generated symbols. The default is `sd`, so the size
+macros are `SD_NQ`, `SD_NU`, etc. and the library is `sdlib`. In C or Fortran,
+two models in one program need two prefixes. In C++ they will have different
+classnames so can coexist with the same prefix.
 
 `-g` chooses which files to write. The letters are `d` dynamics, `i`
-information, `s` analysis, `l` library, `h` header, and `e` everything
-(`d`, `i`, `s`, `l`, and `h`). There is no separate `-e` switch. The
-default, when you do not pass `-g`, is `dish`: dynamics, information,
-analysis, and the header. `l` is not in that set. `-gl` writes only the
-numeric library, and `-ge` includes it. Generate `sdlib.c` (C) or
-`sdlib.f` (Fortran) once per language and precision, and link that
-object with the model files. The header is written only for C. A
-Fortran or C++ run that does not mention `h` stays quiet and simply
-omits it. If the `-g` letters include `h`, sdfast warns that the header
-was skipped. If `h` is the only file requested, that is an error and
-nothing is written.
+information, `s` (simplified) analysis, `l` library, `h` header, and `e` 
+everything (`d`, `i`, `s`, `l`, and `h`). The default, when you do not pass 
+`-g`, is `dish`: dynamics, information, analysis, and the header (not the 
+model-independent library). `-gl` writes only the numeric library, and `-ge`
+includes it. Generate `sdlib.c` (C), `sdlib.cpp` (C++), or `sdlib.f` (Fortran) 
+once per language and precision, and link that object with the model files.
 
 The generated names are the same on every platform:
 
 - C: `{basename}_dyn.c`, `{basename}_sar.c`, `{basename}_info`,
-  `{basename}_defs.h`, and `{prefix}lib.c` when the library is
-  requested
-- Fortran: the same stems with `.f` (`{basename}_dyn.f`,
-  `{basename}_sar.f`, `{prefix}lib.f`) and no header
-- C++: `{basename}_dyn.cpp`, `{basename}_sar.cpp`, `{prefix}lib.cpp`,
-  and no header
+  `{basename}_defs.h`, and `{prefix}lib.c` when the library
+  is requested
+- C++: `{basename}_dyn.cpp`, `{basename}_sar.cpp`, `{basename}_info`,
+  `{basename}_defs.hpp`, and `{prefix}lib.cpp` when the library is requested
+- Fortran: `{basename}_dyn.f`, `{basename}_sar.f`, `{basename}_info`,
+  `{prefix}lib.f` and no header
 
 `{basename}_defs.h` declares the dynamics and analysis routines, the
 user routines this model calls, and the public library routines. It
 `#define`s the model sizes (`SD_NQ`, `SD_NU`, `SD_NBOD`, `SD_NC`,
 `SD_NUSERC`, `SD_NPRESC`, and the other counts from the information
-file). `-s` uses `float`; the default uses `double`. The dynamics file,
-the analysis file, and any `-b` pieces include the header. The library
-file does not, and there is no `{prefix}lib.h`.
+file) or in C++ the equivalent static constants. `-s` uses `float`; the default 
+uses `double`. The dynamics file, the analysis file, and any `-b` pieces 
+include the header.
 
 An input file may say `language = c`, `language = fortran`, or
 `language = c++` before any body. A `-l` option overrides that, and
