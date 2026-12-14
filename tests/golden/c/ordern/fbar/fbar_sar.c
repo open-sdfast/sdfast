@@ -1,6 +1,6 @@
 /*
 Generated TIMESTAMP by SD/FAST, Order(N) formulation
-(sdfast 2.2 #10001)
+(sdfast VERSION #10001)
 */
 #include <math.h>
 #include "fbar_defs.h"

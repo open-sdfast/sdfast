@@ -180,6 +180,52 @@ void replace_all(std::string& text, const std::string& from,
   }
 }
 
+// "(sdfast <VersionNumber> #<serial>)" is stamped on every generated
+// file and on the info file. -V prints the same token inside
+// "SD/FAST (sdfast <version> #<serial>)". VersionNumber changes with a
+// release (2.2, B.2.8, 2.2a). The serial is a build constant and stays.
+bool is_version_char(unsigned char c) {
+  return std::isalnum(c) || c == '.';
+}
+
+void strip_sdfast_version(std::string& text) {
+  const std::string key = "(sdfast ";
+  size_t pos = 0;
+  while (pos < text.size()) {
+    size_t found = std::string::npos;
+    for (size_t i = pos; i + key.size() <= text.size(); ++i) {
+      bool match = true;
+      for (size_t k = 0; k < key.size(); ++k) {
+        char c = text[i + k];
+        if (c >= 'A' && c <= 'Z')
+          c = static_cast<char>(c - 'A' + 'a');
+        if (c != key[k]) {
+          match = false;
+          break;
+        }
+      }
+      if (match) {
+        found = i;
+        break;
+      }
+    }
+    if (found == std::string::npos)
+      return;
+    size_t ver = found + key.size();
+    size_t j = ver;
+    while (j < text.size() &&
+           is_version_char(static_cast<unsigned char>(text[j])))
+      ++j;
+    if (j == ver || j + 1 >= text.size() || text[j] != ' ' ||
+        text[j + 1] != '#') {
+      pos = found + 1;
+      continue;
+    }
+    text.replace(ver, j - ver, "VERSION");
+    pos = ver + 7;
+  }
+}
+
 // "Generated <date time> by SD/FAST" -> "Generated TIMESTAMP by SD/FAST".
 void strip_generated_dates(std::string& text) {
   const std::string key = "Generated";
@@ -400,6 +446,7 @@ std::string normalize_generated(std::string text,
   }
 
   strip_generated_dates(text);
+  strip_sdfast_version(text);
   strip_gentime(text);
   strip_gentime_checks(text);
   strip_cpu_trailer(text);
@@ -975,6 +1022,29 @@ int comparator_self_check() {
               << n1;
     rc |= 1;
   }
+
+  std::string ver_22 =
+      "(sdfast 2.2 #10001)\n"
+      "C (sdfast 2.2 #10001)\n"
+      "SD/FAST (sdfast 2.2 #10001)\n";
+  std::string ver_b =
+      "(sdfast B.2.8 #10001)\n"
+      "C (sdfast B.2.8 #10001)\n"
+      "SD/FAST (sdfast B.2.8 #10001)\n";
+  std::string ver_n = normalize_generated(ver_22, {});
+  rc |= expect_match("version banner", ver_n, normalize_generated(ver_b, {}),
+                     true);
+  if (ver_n.find("(sdfast VERSION #10001)") == std::string::npos ||
+      ver_n.find("2.2") != std::string::npos) {
+    std::cerr << "[FAIL] selfcheck version banner placeholder\n" << ver_n;
+    rc |= 1;
+  }
+  std::string ver_other_serial =
+      "(sdfast 2.2 #10002)\n"
+      "C (sdfast 2.2 #10002)\n"
+      "SD/FAST (sdfast 2.2 #10002)\n";
+  rc |= expect_match("version serial stays", ver_n,
+                     normalize_generated(ver_other_serial, {}), false);
 
   const char* cpp_fn =
       "void Pend::sdstatfunc() {\n"
